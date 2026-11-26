@@ -99,6 +99,8 @@ namespace Core
         std::unique_ptr<GpuTimer> m_GpuTimer;
         Sound m_Sound;
         bool m_SoundReady = false;
+        // 次に今いる場所の広さを測って、音の響き方（反響）を決め直すまでの秒数（ReverbProbe）
+        float m_ReverbProbeTimer = 0.0f;
         // 聞き手のまわりがふさがれている度合い（SetListenerMuffle）
         float m_ListenerMuffle = 0.0f;
 

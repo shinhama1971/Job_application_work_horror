@@ -102,6 +102,8 @@ HRESULT Sound::Init()
 		return hr;
 	}
 	SetupSpatialAudio();
+	// 反響（リバーブ）のサブミックスボイス。素材のボイスより先に作り、反響させる音の送り先にしている
+	CreateReverbVoice();
 
 	// 全部の素材を、WAVファイルから読み込んでいる
 	for (int i = 0; i < SOUND_LABEL_MAX; i++)
@@ -230,11 +232,8 @@ HRESULT Sound::LoadWave(int i)
 	m_buffer[i].Flags = XAUDIO2_END_OF_STREAM;
 	m_buffer[i].LoopCount = m_param[i].bLoop ? XAUDIO2_LOOP_INFINITE : 0;
 
-	// 素材ごとのソースボイスを作っている
-	return m_pXAudio2->CreateSourceVoice(
-		&m_pSourceVoice[i],
-		&(m_wfx[i].Format)
-	);
+	// 素材ごとのソースボイスを作っている（反響させる音は、反響のサブミックスボイスへも送る。SoundReverb.cpp）
+	return CreateCueVoice(i, m_pSourceVoice[i]);
 }
 
 //=============================================================================
@@ -257,6 +256,13 @@ void Sound::Uninit(void)
 		}
 
 		m_DataBuffer[i].reset();
+	}
+
+	// 反響のサブミックスボイスは、そこへ送っていたボイスを全部壊した後、マスタリングボイスより先に壊している
+	if (m_pReverbVoice)
+	{
+		m_pReverbVoice->DestroyVoice();
+		m_pReverbVoice = nullptr;
 	}
 
 	if (m_pMasteringVoice)
@@ -291,7 +297,7 @@ void Sound::Play(SOUND_LABEL label, float pitch, float volume)
 	IXAudio2SourceVoice*& voice = m_pSourceVoice[label];
 	// 初期化時に作ったボイスを使い、前の再生を止めてバッファを空にする。
 	ResetCue(voice);
-	if (voice == nullptr && FAILED(m_pXAudio2->CreateSourceVoice(&voice, &m_wfx[label].Format)))
+	if (voice == nullptr && FAILED(CreateCueVoice(label, voice)))
 	{
 		return;
 	}
@@ -368,8 +374,13 @@ void Sound::PlayAt(
 
 	// 立体音響が使えない場合も同じ枠で管理し、通常のスピーカー振り分けで鳴らす。
 	const int index = static_cast<int>(label);
+	// 反響させる音は、マスタリングボイスと反響のサブミックスボイスの両方へ送っている
+	XAUDIO2_SEND_DESCRIPTOR sends[] = { { 0, m_pMasteringVoice }, { 0, m_pReverbVoice } };
+	const XAUDIO2_VOICE_SENDS sendList{ static_cast<UINT32>(std::size(sends)), sends };
+	const bool reverb = m_pReverbVoice != nullptr && UsesReverb(label);
 	HRESULT hr = m_pXAudio2->CreateSourceVoice(
-		&slot->Voice, &m_wfx[index].Format, m_X3DAudioReady ? XAUDIO2_VOICE_USEFILTER : 0);
+		&slot->Voice, &m_wfx[index].Format, m_X3DAudioReady ? XAUDIO2_VOICE_USEFILTER : 0,
+		XAUDIO2_DEFAULT_FREQ_RATIO, nullptr, reverb ? &sendList : nullptr);
 	if (FAILED(hr) || slot->Voice == nullptr)
 	{
 		slot->Voice = nullptr;
@@ -410,6 +421,8 @@ void Sound::PlayAt(
 void Sound::UpdateListener(const SoundListener& listener, float deltaTime)
 {
 	m_Listener = listener;
+	// 反響の響き方を、場所に合わせた目標へ近づけている
+	UpdateReverb(deltaTime);
 	const float response = 1.0f - std::exp(-OcclusionResponsePerSecond * (std::max)(deltaTime, 0.0f));
 	for (SpatialVoice& spatial : m_SpatialVoices)
 	{
@@ -507,6 +520,11 @@ void Sound::ApplySpatialMix(SpatialVoice& spatial)
 		matrix[i] *= occlusionGain;
 	}
 	spatial.Voice->SetOutputMatrix(m_pMasteringVoice, sourceChannels, outputChannels, matrix);
+	// 反響させる音は、距離とさえぎる物の量に合わせた量で、反響へも送っている（SoundReverb.cpp）
+	if (UsesReverb(spatial.Label))
+	{
+		ApplySpatialReverbSend(spatial.Voice, sourceChannels, dsp.EmitterToListenerDistance, occlusion);
+	}
 
 	const float distanceAmount = (std::min)(dsp.EmitterToListenerDistance / DistantCutoffRange, 1.0f);
 	const float openCutoff = OpenAirCutoffHz + (DistantCutoffHz - OpenAirCutoffHz) * distanceAmount;

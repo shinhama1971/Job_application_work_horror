@@ -1,6 +1,7 @@
 // ============================================================================
 // ファイルの役割: XAudio2による効果音・環境音の読み込み、再生、解放を管理している。
-// 主な技術: XAudio2、X3DAudio（立体音響）、ローパスフィルター、RIFF/WAVEの解析、Source Voice、RAII
+// 主な技術: XAudio2、X3DAudio（立体音響）、ローパスフィルター、RIFF/WAVEの解析、Source Voice、RAII、
+//           リバーブ（反響。サブミックスボイスに XAudio2 のリバーブのエフェクトを掛け、場所に合わせて響き方を変える。SoundReverb.cpp）
 // ============================================================================
 
 #pragma once
@@ -50,6 +51,16 @@ struct SoundListener
 	DirectX::SimpleMath::Vector3 Forward{ 0.0f, 0.0f, 1.0f };
 };
 
+// 今いる場所の響き方（反響）。Game が部屋の広さから求めて、毎回 Sound::SetReverbEnvironment で渡している（ReverbProbe）
+struct ReverbEnvironment
+{
+	// 反響へ送る量（0〜1。0なら響かない）、響きが消えるまでの秒数、最初の反射が返るまでの遅れ（ミリ秒）、部屋の大きさ（フィート）
+	float SendLevel = 0.0f;
+	float DecaySeconds = 1.0f;
+	float ReflectionsDelayMs = 5.0f;
+	float RoomSizeFeet = 20.0f;
+};
+
 // ゲームの音をまとめて管理するクラス。Gameが1つ持っている。
 class Sound {
 private:
@@ -97,6 +108,23 @@ private:
 	XAUDIO2_BUFFER m_buffer[SOUND_LABEL_MAX]{};
 	std::unique_ptr<BYTE[]> m_DataBuffer[SOUND_LABEL_MAX];
 	bool m_IsComInitialized = false;
+
+	// 反響（リバーブ）：リバーブのエフェクトを掛けたサブミックスボイス（作れなかったら nullptr で、反響なしで鳴らす）、
+	// 目標の響き方と、そこへなめらかに近づけている今の響き方、最後にエフェクトへ送った響き方
+	IXAudio2SubmixVoice* m_pReverbVoice = nullptr;
+	ReverbEnvironment m_ReverbTarget;
+	ReverbEnvironment m_ReverbCurrent;
+	ReverbEnvironment m_ReverbApplied;
+	// 反響させる音か（足音・扉・物音など、その場で鳴った音。環境音・自分の心拍と呼吸・ラジオは響かせない）
+	static bool UsesReverb(SOUND_LABEL label);
+	// 反響のサブミックスボイスを作っている（SoundReverb.cpp）
+	void CreateReverbVoice();
+	// 種類ごとのソースボイスを作り、反響させる音なら反響へも送るようにしている
+	HRESULT CreateCueVoice(int index, IXAudio2SourceVoice*& voice);
+	// 響き方を目標へ近づけ、エフェクトのパラメーターと、位置なしの音の反響へ送る量を更新している
+	void UpdateReverb(float deltaTime);
+	// 位置付きの音を、距離とさえぎる物の量に合わせた量で反響へ送っている
+	void ApplySpatialReverbSend(IXAudio2SourceVoice* voice, UINT32 sourceChannels, float distance, float occlusion) const;
 	// 音の種類が範囲内か
 	static bool IsValidLabel(SOUND_LABEL label)
 	{
@@ -189,6 +217,9 @@ public:
 
 	// さえぎる物の判定の関数を登録している（Gameが壁と扉で判定する関数を渡している）
 	void SetOcclusionQuery(OcclusionQuery query) { m_OcclusionQuery = std::move(query); }
+
+	// 今いる場所の響き方（反響）を設定している。急に変わらないよう、なめらかに近づける
+	void SetReverbEnvironment(const ReverbEnvironment& environment) { m_ReverbTarget = environment; }
 
 	// シーンを切り替えるときに、前の場所で鳴っていた音をすべて止める。
 	void StopAll();

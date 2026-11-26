@@ -447,6 +447,8 @@ Debug構成では ImGui の Shader debug view で「Light tiles」を選ぶと�
 - 雨漏りの `AddLeak` で作る水滴は、雨漏り1か所につき片方の水滴だけ、近くで着水した瞬間にその位置から音を鳴らします。西棟の環境音の水滴も同じ音源を使い、音量は `Stage1WestWing` で調整します。
 - プレイヤーの水音は、波紋と同じ足元の判定と `PlayerMovement::IsSprinting` で、歩き用・走り用の短い音を選びます。`WaterEffectSystem::IsInsidePuddle` は床のシェーダーと同じマス目・向き・岸のゆがみから、水面の濃さが半分以上の場所を水たまりとします。音源は `tools/generate-water-steps.ps1` で、BigSoundBank の実録から一歩ずつ切り出します。人影・見えない足跡は従来の水音を使い、2面の危険度に渡す歩きと走りの強さも従来どおりです。
 
+**反響（リバーブ）**：`Sound` は、リバーブのエフェクト（`XAudio2CreateReverb`、出力2チャンネル）を掛けたモノラル入力のサブミックスボイス（`m_pReverbVoice`）を作り、反響させる音（`Sound::UsesReverb`。環境音のループ・心拍・呼吸・ラジオ・雨・拾った音以外）のソースボイスを、マスタリングボイスと反響のサブミックスボイスの2か所へ送る（`CreateCueVoice`・`PlayAt`）。位置なしの音の送る量は `UpdateReverb`、位置付きの音は `ApplySpatialMix` から呼ぶ `ApplySpatialReverbSend`（遠いほど多く、さえぎる物があると少し減らす）で決める。響き方（`ReverbEnvironment`：送る量・響きの長さ・最初の反射の遅れ・部屋の大きさ）は、`Game::Update` が約0.2秒ごとに `ReverbProbe::Measure`（`Renderer::GetRoomOcclusion` の壁の長方形へ水平に16本の光線を当てる）で求めて `Sound::SetReverbEnvironment` で渡し、`Sound::UpdateReverb` が約0.5秒かけて近づける。エフェクトの値は、I3DL2 の石の廊下の値をもとに響きの長さと最初の反射の遅れだけを変えて `ReverbConvertI3DL2ToNative` で変換し、変化が一定より大きいときだけ `SetEffectParameters` で送り直す。リバーブを作れない環境では、反響なしで鳴らす。
+
 ## dynamic_castの方針
 
 描画判定やデバッグScene判定に使われていた `dynamic_cast` は削除しました。

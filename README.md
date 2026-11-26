@@ -78,7 +78,7 @@ C++20・DirectX 11・HLSL で作った、一人称視点の探索ホラーゲー
 | 点光源の全方向の影（距離のキューブマップ）を、揺れる裸電球と森の稲光で使う | 稲光の一瞬、木々の影が研究所の外壁に一斉に落ちる | `PointShadowMap`、`pointShadow.hlsli` |
 | 森の草（Compute Shader で揺れと倒れ、ベジェ曲線の葉、LOD、最大30万本）と雨（頂点バッファなし） | 雨の森 | `ForestGrass`、`ForestRain` |
 | 雨で輪郭が浮かぶ人影（人の形の表面を伝う水の筋と頭・肩のしぶきを頂点シェーダーで作り、真下の雨を止める） | 森の見えない人影 | `rainVS.hlsl`、`ForestRainFigure` |
-| 立体音響（X3DAudio）と壁越しのこもり | 背後の足音・扉の向こうのノック | `Sound` |
+| 立体音響（X3DAudio）と壁越しのこもり、場所の広さに合わせた反響（XAudio2 のリバーブ） | 背後の足音・扉の向こうのノック、長い廊下に響く足音 | `Sound`、`SoundReverb.cpp`、`ReverbProbe` |
 
 設計（所有権・更新と描画の順番・状態クラスの分け方）は [ARCHITECTURE.md](ARCHITECTURE.md)、機能ごとの細かい説明・計測値・試してうまくいかなかったことは [docs/README_詳細.md](docs/README_詳細.md) にあります。
 

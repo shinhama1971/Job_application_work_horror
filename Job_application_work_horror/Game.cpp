@@ -16,6 +16,7 @@
 #include "ShadowMap.h"
 #include "TiledLighting.h"
 #include "Renderer.h"
+#include "ReverbProbe.h"
 #include "Input.h"
 #include "Scene.h"
 #include "TitleScene.h"
@@ -261,6 +262,15 @@ namespace Core
             listener.Position = m_Instance->m_Camera.GetPosition();
             listener.Forward = m_Instance->m_Camera.GetForward();
             m_Instance->m_Sound.UpdateListener(listener, Application::GetDeltaTime());
+            // 今いる場所の広さ（部屋の形の壁までの距離）から、足音や物音の響き方（反響）を決めている。
+            // 歩いて場所が変わる速さに比べて十分なので、約0.2秒ごとに測っている
+            constexpr float ReverbProbeIntervalSeconds = 0.2f;
+            m_Instance->m_ReverbProbeTimer -= Application::GetDeltaTime();
+            if (m_Instance->m_ReverbProbeTimer <= 0.0f)
+            {
+                m_Instance->m_ReverbProbeTimer = ReverbProbeIntervalSeconds;
+                m_Instance->m_Sound.SetReverbEnvironment(ReverbProbe::Measure(listener.Position, Renderer::GetRoomOcclusion()));
+            }
         }
 
         // シーンの切り替えと予約の後始末は ChangeScene に任せている

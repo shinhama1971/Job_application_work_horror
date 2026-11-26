@@ -283,6 +283,8 @@
     <ClCompile Include="LightShafts.cpp" />
     <ClCompile Include="PointShadowMap.cpp" />
     <ClCompile Include="Sound.cpp" />
+    <ClCompile Include="SoundReverb.cpp" />
+    <ClCompile Include="ReverbProbe.cpp" />
     <ClCompile Include="StageScene.cpp" />
     <ClCompile Include="StageSceneProgress.cpp" />
     <ClCompile Include="StageSceneGuidance.cpp" />
@@ -456,6 +458,7 @@
     <ClInclude Include="GIUpdateSettings.h" />
     <ClInclude Include="PointShadowMap.h" />
     <ClInclude Include="Sound.h" />
+    <ClInclude Include="ReverbProbe.h" />
     <ClInclude Include="StageScene.h" />
     <ClInclude Include="Stage1EventSettings.h" />
     <ClInclude Include="Stage1Layout.h" />
