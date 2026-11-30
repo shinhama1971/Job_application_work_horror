@@ -364,9 +364,15 @@ namespace Effect
         // Scene が映している間だけ毎フレーム渡し、渡されなくなったら、すぐに消す
         // 恐怖でピントが奪われる強さ（0〜1）と、ピントを合わせる距離（0以下なら、画面の中央に映っている物の奥行き）を設定している。
         // Scene が毎フレーム渡し、渡されなくなったら0へ戻す
+        // ぼけは、はっきりした強い恐怖のときだけにしている。渡された強さが FearFocusStart までは0で、FearFocusFull で一番強くなる。
+        // 視界の狭まりと同じ強さのまま使うと、壁の向こうの見えない影や、画面の外のノックで上がった弱い緊張でもぼけ、
+        // 何が起きたか分からないまま視界がぼやけていた
         void SetFearFocus(float strength, float focusDistance = 0.0f)
         {
-            m_TargetFearFocus = (std::clamp)(strength, 0.0f, 1.0f);
+            constexpr float FearFocusStart = 0.6f;
+            constexpr float FearFocusFull = 0.95f;
+            const float t = (std::clamp)((strength - FearFocusStart) / (FearFocusFull - FearFocusStart), 0.0f, 1.0f);
+            m_TargetFearFocus = t * t * (3.0f - 2.0f * t);
             m_FearFocusDistance = focusDistance;
             m_FearFocusHold = FearVisionHoldSeconds;
         }

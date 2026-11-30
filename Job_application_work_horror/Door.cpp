@@ -255,8 +255,6 @@ const char* Door::GetInteractionPrompt() const
 // 扉を調べたときの処理
 void Door::Interact(Player& player)
 {
-    (void)player;
-
     // 鍵がかかっている：ガタッという音と小さな揺れ・画面の脈動・振動で、開かないことを伝えている
     if (m_IsLocked)
     {
@@ -276,6 +274,12 @@ void Door::Interact(Player& player)
         // 開ける音を鳴らし、ためる時間を始めている。周回が進むほど画面の演出と振動を強くしている
         Core::Game::GetInstance()->PlayAudioCueAt(SOUND_CUE_DOOR, m_Position);
         m_IsOpening = true;
+        // 調べたプレイヤーと反対の側へ開く（押して開ける）。手前へ開くと、回る扉板がプレイヤーの体を通り抜けてしまうため。
+        // 扉のローカル空間で、開く向き+1の扉板の先は -z の側へ回るので、プレイヤーが -z の側にいれば向きを反対にしている
+        const Matrix inverseRotation = Matrix::CreateFromYawPitchRoll(
+            m_Rotation.y, m_Rotation.x, m_Rotation.z).Invert();
+        const Vector3 localPlayer = Vector3::Transform(player.GetPosition() - m_StartPosition, inverseRotation);
+        m_OpenDirection = localPlayer.z < 0.0f ? -1.0f : 1.0f;
         m_OpenDelayTimer = m_OpenDelayDuration;
 
         const float loop = static_cast<float>(m_LoopPhase);
@@ -307,6 +311,7 @@ void Door::ResetClosed(int loopPhase)
 {
     m_Position = m_StartPosition;
     m_OpenAngle = 0.0f;
+    m_OpenDirection = 1.0f;
     m_IsOpen = false;
     m_IsOpening = false;
     m_IsLocked = false;
@@ -362,31 +367,21 @@ bool Door::BlocksSoundSegment(const Vector3& start, const Vector3& end) const
         clipAxis(localStart.z, delta.z, std::abs(m_Scale.z) * 0.5f);
 }
 
-// プレイヤー（半径radiusの円）が閉じた扉板にめり込んでいたら、外へ押し出している
+// プレイヤー（半径radiusの円）が扉板にめり込んでいたら、外へ押し出している
 void Door::ResolveCollision(Vector3& position, float radius) const
 {
-    // 取っ手を操作した後、扉板が回転している途中は通れるようにしている。
-    // 回転するメッシュがプレイヤーを壁へ押し込むのを防いでいる。
-    if (m_IsOpening)
-    {
-        return;
-    }
-
     // 扉の回転を打ち消したローカル空間で、扉板を長方形として扱っている。
-    // 開ききった扉は、蝶番を軸に開いた位置・向きの扉板で判定している（開いた扉板を通り抜けないように）
+    // 扉板は、閉じているときも、開いている途中も、開ききった後も、蝶番を軸に今の角度まで回した位置・向きで判定している。
+    // 開いている途中も判定するので、回る扉板にプレイヤーが入り込めない。扉板はプレイヤーと反対の側へ回る（Interact）ので、
+    // 回る扉板がプレイヤーを壁へ押し込むことはない
     const float halfX = std::abs(m_Scale.x) * 0.5f;
     const float halfZ = std::abs(m_Scale.z) * 0.5f;
-    const float panelYaw = m_IsOpen ? m_Rotation.y + m_OpenAngle : m_Rotation.y;
-    Vector3 panelCenter = m_Position;
-    if (m_IsOpen)
-    {
-        const Matrix closedRotation = Matrix::CreateFromYawPitchRoll(m_Rotation.y, m_Rotation.x, m_Rotation.z);
-        const Matrix openRotation = Matrix::CreateFromYawPitchRoll(panelYaw, m_Rotation.x, m_Rotation.z);
-        const Vector3 hinge = m_StartPosition + Vector3::Transform(Vector3(-halfX, 0.0f, 0.0f), closedRotation);
-        panelCenter = hinge + Vector3::Transform(Vector3(halfX, 0.0f, 0.0f), openRotation);
-    }
-    const Matrix baseRotation = Matrix::CreateFromYawPitchRoll(
-        panelYaw, m_Rotation.x, m_Rotation.z);
+    const float panelYaw = GetPanelYaw();
+    const Matrix closedRotation = Matrix::CreateFromYawPitchRoll(m_Rotation.y, m_Rotation.x, m_Rotation.z);
+    const Matrix openRotation = Matrix::CreateFromYawPitchRoll(panelYaw, m_Rotation.x, m_Rotation.z);
+    const Vector3 hinge = m_StartPosition + Vector3::Transform(Vector3(-halfX, 0.0f, 0.0f), closedRotation);
+    const Vector3 panelCenter = hinge + Vector3::Transform(Vector3(halfX, 0.0f, 0.0f), openRotation);
+    const Matrix& baseRotation = openRotation;
     const Matrix inverseRotation = baseRotation.Invert();
     Vector3 localPosition = Vector3::Transform(
         position - panelCenter,
@@ -473,7 +468,7 @@ Matrix Door::GetDoorWorldMatrix() const
         0.0f,
         0.0f);
     const Matrix rotation = Matrix::CreateFromYawPitchRoll(
-        m_Rotation.y + m_OpenAngle,
+        GetPanelYaw(),
         m_Rotation.x,
         m_Rotation.z);
     return scale * centerFromHinge * rotation *

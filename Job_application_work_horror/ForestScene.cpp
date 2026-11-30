@@ -473,18 +473,23 @@ void ForestScene::Update()
     // 街灯のちらつき・後ろの街灯が消える・研究所の窓の明かりが消える・草むらを何かが通る（ForestEvents）
     // 稲光の人影の恐怖（前のフレームの値）と、強い方を使っている
     float fear = (std::max)(m_Events.Update(deltaTime, m_Player->GetPosition(), m_LayoutProps), m_LightningFear);
+    // ぼけ（ピントが奪われる）は、目の前に見える人影（稲光の人影・雨の人影）の恐怖だけで起こす。
+    // 街灯や窓の明かりが消える出来事は、視界の狭まりだけにしている（遠くの小さな出来事で、急に画面がぼやけないように）
+    float figureFear = m_LightningFear;
     // 雨でだけ輪郭が浮かぶ人影（ForestRainFigure）。描画は雨（ForestRain）が、人の形の表面を伝う水としぶきで行う
     // （計測では、決まった地点の重さを前と比べるため出さない）
     if (m_Rain != nullptr && !Tools::CaptureMode::IsBenchmark())
     {
         Camera* camera = game->GetCamera();
-        fear = (std::max)(fear, m_RainFigure.Update(deltaTime, m_Player->GetPosition(), camera->GetPosition(),
-            camera->GetForward(), m_Player->IsFlashlightOn(), m_GroundY));
+        const float rainFigureFear = m_RainFigure.Update(deltaTime, m_Player->GetPosition(), camera->GetPosition(),
+            camera->GetForward(), m_Player->IsFlashlightOn(), m_GroundY);
+        fear = (std::max)(fear, rainFigureFear);
+        figureFear = (std::max)(figureFear, rainFigureFear);
         m_Rain->SetFigure(m_RainFigure.GetFoot(), m_RainFigure.GetVisibility(), m_RainFigure.GetCollapseSeconds());
     }
     game->GetPostProcess()->SetFearVision(fear, fear > m_LastFear + FearSpikeThreshold);
     // 怖いほど、見つめている所から外れた奥行きがぼける（雨の人影や稲光の人影を見たとき）
-    game->GetPostProcess()->SetFearFocus(fear);
+    game->GetPostProcess()->SetFearFocus(figureFear);
     m_LastFear = fear;
     // 草むらを通る「見えない何か」の足元の草を、草の Compute Shader で押し倒している
     if (m_Grass != nullptr)

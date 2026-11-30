@@ -170,7 +170,9 @@ void StageScene::AdvanceCorridorLoop(Player& player)
     if (startDoor != nullptr)
     {
         startDoor->ResetClosed(openingPhase);
-        startDoor->StartOpeningQuietly();
+        // 突き当たりのドアと奥のドアは、ドアから見た向き（蝶番の側・表と裏）が同じになるよう置いているので、
+        // 開く向きも同じにしている（突き当たりのドアは、調べたプレイヤーと反対の側へ開いている）
+        startDoor->StartOpeningQuietly(m_Objects.exitDoor->GetOpenDirection());
         game->PlayAudioCueAt(SOUND_CUE_DOOR, startDoor->GetPosition());
     }
     m_LoopCooldown = CorridorLoopCooldownSeconds;

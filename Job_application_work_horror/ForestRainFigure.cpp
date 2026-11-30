@@ -13,20 +13,24 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    // 小道のこの z より北へ進んだら立たせる（開始地点は z = -400）。プレイヤーの何歩先の北に、小道の中央から西へどれだけずらして立たせるか
+    // 小道のこの z より北へ進んだら立たせる（開始地点は z = -400）。
+    // 立つ場所は小道の上ではなく、小道の東（右）の脇の枯れ木（forest_props.txt の ForestTree57、x = 28.1, z = -280.1）の手前。
+    // 小道の中心（x = 28 × sin(z / 115)）から約43離れていて、街灯の光も届かない。まっすぐ歩くだけでは懐中電灯の光の外にあり、
+    // 脇を照らした人だけが気づく（気づく人は気づく）
     constexpr float TriggerZ = -375.0f;
-    constexpr float FigureAhead = 110.0f;
-    constexpr float FigureWestShift = 6.0f;
+    constexpr float FigureFootX = 23.0f;
+    constexpr float FigureFootZ = -276.0f;
     // 雨の中に浮かび上がるまでの秒数
     constexpr float AppearSeconds = 1.5f;
     // 懐中電灯で照らしているとみなす、視線との角度（内積）と届く距離。この秒数だけ照らし続けると崩れる
     constexpr float LitFacing = 0.97f;
     constexpr float LitMaxDistance = 220.0f;
     constexpr float LitSecondsToCollapse = 2.0f;
-    // これより近づくと、驚かせて崩れる。プレイヤーが足元のこの距離より北へ通り過ぎるか、立ってからこの秒数がたつと、静かに崩れる
-    constexpr float ScareDistance = 40.0f;
-    constexpr float PassBehind = 10.0f;
-    constexpr float StandMaxSeconds = 40.0f;
+    // これより近づくと、驚かせて崩れる（小道を歩くだけでは届かず、気づいて近づいた人だけが驚く）。
+    // プレイヤーが足元のこの距離より北へ通り過ぎるか、立ってからこの秒数がたつと、静かに崩れる（通り過ぎた後に振り返っても、まだ立っている）
+    constexpr float ScareDistance = 25.0f;
+    constexpr float PassBehind = 40.0f;
+    constexpr float StandMaxSeconds = 60.0f;
     // 崩れ落ちる秒数
     constexpr float CollapseSeconds = 0.9f;
     // 恐怖の画面効果：照らしている間（最低＋照らした長さの幅）、照らして崩れたとき、近づいて崩れたとき。消えるまでの秒数
@@ -55,7 +59,7 @@ float ForestRainFigure::Update(float deltaTime, const Vector3& playerPosition, c
             m_State = State::Standing;
             m_StateTime = 0.0f;
             m_LitTime = 0.0f;
-            m_Foot = Vector3(playerPosition.x - FigureWestShift, groundY, playerPosition.z + FigureAhead);
+            m_Foot = Vector3(FigureFootX, groundY, FigureFootZ);
         }
         break;
     case State::Standing:

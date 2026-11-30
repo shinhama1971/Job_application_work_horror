@@ -44,6 +44,8 @@ private:
     DirectX::SimpleMath::Vector3 m_StartPosition;
     // 開いた角度（ラジアン）、開く速さ、開く前のためる残り秒数とその長さ、ループ廊下の周回
     float m_OpenAngle = 0.0f;
+    // 開く向き（+1か-1）。調べたプレイヤーと反対の側へ開き、扉板がプレイヤーの体を通り抜けないようにしている
+    float m_OpenDirection = 1.0f;
     bool m_HauntedGap = false;
     bool m_HauntedLit = false;
     float m_OpenSpeedPerSecond = FirstLoopOpenSpeed;
@@ -53,6 +55,8 @@ private:
 
     // 蝶番を軸に開いた角度を含めた、扉のワールド行列を作っている
     DirectX::SimpleMath::Matrix GetDoorWorldMatrix() const;
+    // 今の扉板の向き（ヨー角）。閉じた向きに、開く向きを掛けた開いた角度を足したもの
+    float GetPanelYaw() const { return m_Rotation.y + m_OpenDirection * m_OpenAngle; }
 
 public:
     // 進行用の開閉状態を変えずに、鍵のかかった扉だけをわずかに開く。
@@ -107,14 +111,18 @@ public:
     // 開け始めてから開ききるまでの途中か
     bool IsOpening() const { return m_IsOpening; }
     // 音や画面の演出を出さずに開け始めている（ループ廊下で、別のドアの開きかけをそのまま引き継ぐときに使っている）
-    void StartOpeningQuietly()
+    // openDirection は開く向き（+1か-1）。ループ廊下では、突き当たりのドアと同じ向きを渡し、開き方を続けて見せている
+    void StartOpeningQuietly(float openDirection)
     {
         if (!m_IsOpen && !m_IsOpening)
         {
             m_IsOpening = true;
             m_OpenDelayTimer = m_OpenDelayDuration;
+            m_OpenDirection = openDirection < 0.0f ? -1.0f : 1.0f;
         }
     }
+    // 開く向き（+1か-1）を返している
+    float GetOpenDirection() const { return m_OpenDirection; }
 
     // 置き場所を決めている（閉じた位置としても覚えている）
     void SetPosition(float x, float y, float z)

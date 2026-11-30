@@ -405,11 +405,12 @@ namespace Tools::CaptureTours
     const std::vector<Keyframe> ForestTour = {
         { 0.0f, Vector3(0.0f, FloorY, -400.0f), 0.0f, 0.0f, nullptr, false },
         { 2.5f, Vector3(0.0f, FloorY, -398.0f), 0.0f, 0.0f, L"forest_01_開始地点", false },
-        // 小道を歩き始めると、少し先の小道に、雨でだけ輪郭が浮かぶ人影が立つ。照らし続けると崩れ落ちる（ForestRainFigure）
-        { 3.5f, Vector3(0.0f, FloorY, -372.0f), 0.0f, 0.02f, nullptr, false },
-        { 5.6f, Vector3(0.0f, FloorY, -372.0f), 0.0f, 0.02f, L"forest_01b_雨で輪郭が浮かぶ人影", false },
-        { 7.2f, Vector3(0.0f, FloorY, -372.0f), 0.0f, 0.02f, L"forest_01c_崩れ落ちる雨の人影", false },
-        { 8.0f, Vector3(0.0f, FloorY, -372.0f), 0.0f, 0.02f, nullptr, false },
+        // 小道を歩き始めると、少し先の小道の東の脇（枯れ木の手前）に、雨でだけ輪郭が浮かぶ人影が立つ。
+        // 脇を照らすと見え、照らし続けると崩れ落ちる（ForestRainFigure。足元は x = 23, z = -276）
+        { 3.5f, Vector3(0.0f, FloorY, -372.0f), YawToward(0.0f, -372.0f, 23.0f, -276.0f), 0.02f, nullptr, false },
+        { 5.6f, Vector3(0.0f, FloorY, -372.0f), YawToward(0.0f, -372.0f, 23.0f, -276.0f), 0.02f, L"forest_01b_雨で輪郭が浮かぶ人影", false },
+        { 7.2f, Vector3(0.0f, FloorY, -372.0f), YawToward(0.0f, -372.0f, 23.0f, -276.0f), 0.02f, L"forest_01c_崩れ落ちる雨の人影", false },
+        { 8.0f, Vector3(0.0f, FloorY, -372.0f), YawToward(0.0f, -372.0f, 23.0f, -276.0f), 0.02f, nullptr, false },
         { 12.0f, Vector3(-6.0f, FloorY, -100.0f), YawToward(-6.0f, -100.0f, -29.0f, -60.0f), -0.12f, nullptr, false },
         { 13.0f, Vector3(-6.0f, FloorY, -98.0f), YawToward(-6.0f, -98.0f, -29.0f, -60.0f), -0.12f, L"forest_02_街灯と水たまり", false },
         // 街灯を通り過ぎて振り返る（後ろの街灯が1つずつ消える演出。ForestEvents）

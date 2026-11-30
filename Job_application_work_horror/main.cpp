@@ -76,8 +76,12 @@ static void UseExecutableFolderWhenPackaged()
 	}
 	const std::filesystem::path folder = std::filesystem::path(modulePath).parent_path();
 	std::error_code error;
+	// 配布用のフォルダには、make-release.ps1 がライブラリと素材の一覧（THIRD_PARTY_NOTICES.txt）を必ず入れている。
+	// assets と shader だけで判断すると、ビルドの出力先に残った古いコピーを配布用のフォルダと取り違え、
+	// 古い素材を読んで起動できなくなる（11月27日、x64\Release に9〜10月の assets が残っていて、距離場のファイルが読めなかった）
 	if (std::filesystem::is_directory(folder / "assets", error) &&
-		std::filesystem::is_directory(folder / "shader", error))
+		std::filesystem::is_directory(folder / "shader", error) &&
+		std::filesystem::is_regular_file(folder / "THIRD_PARTY_NOTICES.txt", error))
 	{
 		std::filesystem::current_path(folder, error);
 	}
