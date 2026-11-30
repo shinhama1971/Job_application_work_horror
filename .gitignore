@@ -415,3 +415,6 @@ Job_application_work_horror/cache/
 
 # 計測モード（--benchmark）の出力
 /benchmark/
+
+# 発表資料・動画・面接対策の原稿など（コミットせず、PCにだけ残す）
+/docs/presentation/
