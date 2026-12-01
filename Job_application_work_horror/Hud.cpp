@@ -4,6 +4,7 @@
 // ============================================================================
 
 #include "Hud.h"
+#include "CaptureMode.h"
 #include "HudText.h"
 
 #include <algorithm>
@@ -247,6 +248,11 @@ void Hud::Draw(
     std::string_view interactionPrompt,
     std::string_view objectiveText)
 {
+    // 撮影で画面の文字と表示を隠すとき（--no-hud）は描かない
+    if (Tools::CaptureMode::HidesHud())
+    {
+        return;
+    }
     m_Vertices.clear();
 
     // 調べる対象がある・開かない対象のときは、照準の色を緑・赤に変えている

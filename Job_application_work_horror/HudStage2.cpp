@@ -4,6 +4,7 @@
 // ============================================================================
 
 #include "Hud.h"
+#include "CaptureMode.h"
 #include "HudText.h"
 #include "TitleStageChoices.h"
 #include "StoryText.h"
@@ -83,6 +84,11 @@ void Hud::DrawStage2Status(
     int signalStep,
     bool signalActive)
 {
+    // 撮影で画面の文字と表示を隠すとき（--no-hud）は描かない
+    if (Tools::CaptureMode::HidesHud())
+    {
+        return;
+    }
     using namespace Stage2StatusLayout;
     m_Vertices.clear();
 
@@ -286,6 +292,11 @@ namespace QuietRecoveryLayout
 // 息を殺して影をやり過ごす操作の進み具合（成功・影が近すぎる・呼吸を整えている間・止まっている時間）を出している
 void Hud::DrawQuietRecovery(float progressRate, float cooldown, bool success, bool tooClose)
 {
+    // 撮影で画面の文字と表示を隠すとき（--no-hud）は描かない
+    if (Tools::CaptureMode::HidesHud())
+    {
+        return;
+    }
     using namespace QuietRecoveryLayout;
     m_Vertices.clear();
     const float x = (std::max)(MinimumX, GetCanvasWidth() - RightMargin);
@@ -346,6 +357,11 @@ namespace RadioLayout
 // 「通信途絶」は帯の上に赤く出す。noise（0〜1）で文字を横にずらし、色をにじませている
 void Hud::DrawRadio(const RadioView& view)
 {
+    // 撮影で画面の文字と表示を隠すとき（--no-hud）は描かない
+    if (Tools::CaptureMode::HidesHud())
+    {
+        return;
+    }
     using namespace SignalTextLayout;
     using namespace RadioLayout;
     if (view.LineAlpha <= 0.0f && view.SignalLostAlpha <= 0.0f)

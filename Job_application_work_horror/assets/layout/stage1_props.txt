@@ -297,7 +297,7 @@ place ExtraLight_Debris             -130 -38.5 265 size 22 2 10
 place ExtraLight_ExitHall              0 -38.5 300 size 22 2 10
 place ExtraLight_WestWingSouth      -345 -38.5 35 size 22 2 10
 place ExtraLight_SouthWestHallWest  -345 -38.5 -210 size 22 2 10
-place ExtraLight_StairLanding        304 -6 255 size 22 2 10
+place ExtraLight_StairLanding        304 -6 255 size 22 2 10 yaw -90.62
 place Door                           0 -74 40
 place FuseBox                        -35.1 -73.4 35
 

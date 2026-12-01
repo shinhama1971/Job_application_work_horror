@@ -63,6 +63,8 @@ namespace Tools::CaptureMode
     bool IsBenchmark();
     // --benchmark に --vsync を付けたとき true（垂直同期を待って、実際に遊ぶときのフレーム時間のばらつきを測る）
     bool UsesBenchmarkVsync();
+    // 撮影に --no-hud を付けたとき true（画面の文字と表示を隠し、ゲームの画面だけを撮る。課題の動画など）。普段のプレイでは false
+    bool HidesHud();
     // 撮影・計測時だけ設定を上書きする（保存しない）。未指定は-1。
     int GetEffectLevelOverride();
     // --reflection <0〜3> で水面の反射の方式（0 なし・1 キューブマップ・2 SSR・3 レイ反射）を上書きする（方式どうしを計測で比べるため）。未指定は-1。

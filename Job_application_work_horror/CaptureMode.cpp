@@ -59,6 +59,8 @@ namespace
     bool g_Benchmark = false;
     bool g_BenchmarkVsync = false;
     bool g_BenchmarkFigures = false;
+    // 撮影で、画面の文字と表示（目的・字幕・ゲージ・照準など）を隠すか（--no-hud）
+    bool g_HideHud = false;
     bool g_CaptureFailed = false;
     std::filesystem::path g_OutputDirectory;
     VideoWriter g_Video;
@@ -254,6 +256,7 @@ namespace Tools::CaptureMode
             {
                 if (std::wstring(arguments[i]) == L"--vsync") g_BenchmarkVsync = g_Benchmark;
                 if (std::wstring(arguments[i]) == L"--figures") g_BenchmarkFigures = g_Benchmark;
+                if (std::wstring(arguments[i]) == L"--no-hud") g_HideHud = true;
             }
         }
         LocalFree(arguments);
@@ -294,6 +297,11 @@ namespace Tools::CaptureMode
     bool UsesBenchmarkVsync()
     {
         return g_BenchmarkVsync;
+    }
+
+    bool HidesHud()
+    {
+        return g_Active && g_HideHud;
     }
 
     namespace

@@ -4,6 +4,7 @@
 // ============================================================================
 
 #include "Hud.h"
+#include "CaptureMode.h"
 #include "HudText.h"
 #include "TitleStageChoices.h"
 #include "StoryText.h"
@@ -243,6 +244,11 @@ void Hud::DrawChapterCard(
     std::string_view subtitle,
     float elapsedSeconds)
 {
+    // 撮影で画面の文字と表示を隠すとき（--no-hud）は描かない
+    if (Tools::CaptureMode::HidesHud())
+    {
+        return;
+    }
     using namespace ChapterCardLayout;
     constexpr float totalDuration = ChapterCardSeconds;
     float visibility = 1.0f;
@@ -318,6 +324,11 @@ void Hud::DrawObjectiveGuide(
     const Vector3& origin,
     const Vector3& target)
 {
+    // 撮影で画面の文字と表示を隠すとき（--no-hud）は描かない
+    if (Tools::CaptureMode::HidesHud())
+    {
+        return;
+    }
     using namespace GuideLayout;
     // 水平面だけで、プレイヤーの向きと目的地への向きを比べている
     Vector3 toTarget = target - origin;
