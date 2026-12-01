@@ -53,6 +53,8 @@ namespace MapLayout.Editor
         static readonly Color SpotColor = new Color(1.0f, 0.85f, 0.15f);
         static readonly Color SizedPlaceColor = new Color(0.42f, 0.38f, 0.50f);
         static readonly Color GroundColor = new Color(0.20f, 0.20f, 0.21f);
+        // glow のある物の子に置く、照らす光の名前（書き出すときにこの名前で探す）
+        const string GlowLightName = "照らす光";
 
         [MenuItem("Map Layout/1面を読み込む")]
         static void ImportStage1() => Import(Path.Combine(LayoutDirectory, "stage1_props.txt"));
@@ -200,6 +202,13 @@ namespace MapLayout.Editor
                     if (size >= 0)
                         ReadVector(line, size + 1);
                 }
+                // 照らす範囲と強さ（prop も place も、glow の後に2つの数）
+                var glow = line.IndexOf("glow", line.Command == "prop" ? MapLayoutColumn.PropOptionsStart : MapLayoutColumn.PlaceOptionsStart);
+                if (glow >= 0)
+                {
+                    line.Number(glow + 1);
+                    line.Number(glow + 2);
+                }
             }
         }
 
@@ -232,6 +241,46 @@ namespace MapLayout.Editor
             return item;
         }
 
+        // 行に glow があれば、子に点光源（照らす光）を置いている。
+        // ゲームと同じ範囲（Range）と強さ（Intensity）にしてあり、この Light の値を変えると、書き出すときに glow の値になる
+        static void AttachGlowLight(GameObject target, MapLayoutItem item, MapLayoutDocument.Line line, int optionsStart, Color color)
+        {
+            var glow = line.IndexOf("glow", optionsStart);
+            if (glow < 0)
+            {
+                return;
+            }
+            item.HasGlow = true;
+            var lightObject = new GameObject(GlowLightName);
+            lightObject.transform.SetParent(target.transform, false);
+            var light = lightObject.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.shadows = LightShadows.None;
+            light.range = line.Number(glow + 1);
+            light.intensity = line.Number(glow + 2);
+            // 光る色の明るさをそろえた色（暗い赤でも、照らす色が分かるように）
+            var brightest = color.maxColorComponent;
+            light.color = brightest > 0.0f ? new Color(color.r / brightest, color.g / brightest, color.b / brightest) : Color.white;
+        }
+
+        // 子の「照らす光」の範囲と強さを、行の glow の値へ書いている
+        static void WriteGlow(MapLayoutDocument.Line line, MapLayoutItem item, int optionsStart)
+        {
+            if (!item.HasGlow)
+            {
+                return;
+            }
+            var glow = line.IndexOf("glow", optionsStart);
+            var lightTransform = item.transform.Find(GlowLightName);
+            var light = lightTransform != null ? lightTransform.GetComponent<Light>() : null;
+            if (glow < 0 || light == null)
+            {
+                return;
+            }
+            line.SetNumber(glow + 1, light.range);
+            line.SetNumber(glow + 2, light.intensity);
+        }
+
         static void CreateProp(MapLayoutDocument.Line line, int index, Transform parent, MapLayoutDocument document,
             Dictionary<string, Material> materials)
         {
@@ -247,7 +296,8 @@ namespace MapLayout.Editor
             document.Colors.TryGetValue(emissionName, out var emission);
             var surface = GetMaterial(materials, colorName + "/" + emissionName, color, emission);
             box.GetComponent<MeshRenderer>().sharedMaterial = surface;
-            AddItem(box, MapLayoutKind.Prop, index, name);
+            var item = AddItem(box, MapLayoutKind.Prop, index, name);
+            AttachGlowLight(box, item, line, MapLayoutColumn.PropOptionsStart, emission);
 
             // model の指定があれば、箱の代わりにゲームと同じモデルを、ゲームと同じ伸ばし方・回し方で表示している（Wall::RebuildVisualModel）
             var modelIndex = line.IndexOf("model", MapLayoutColumn.PropOptionsStart);
@@ -338,6 +388,7 @@ namespace MapLayout.Editor
                 item.HasSize = true;
                 placeObject.transform.localScale = ReadVector(line, size + 1);
             }
+            AttachGlowLight(placeObject, item, line, MapLayoutColumn.PlaceOptionsStart, Color.white);
             // 印（大きさのある物は、その大きさの箱。ない物は小さな箱）と、正面（+Z）の向きを示す細い棒。
             // 大きさのある物（肖像画・時計・目印・傷など、色をコードが決める板）は、目立ちすぎないよう落ち着いた色にしている
             var material = item.HasSize
@@ -466,9 +517,11 @@ namespace MapLayout.Editor
                         line.SetNumber(MapLayoutColumn.PropWidth, transform.lossyScale.x);
                         line.SetNumber(MapLayoutColumn.PropHeight, transform.lossyScale.y);
                         line.SetNumber(MapLayoutColumn.PropDepth, transform.lossyScale.z);
+                        WriteGlow(line, item, MapLayoutColumn.PropOptionsStart);
                         break;
                     case MapLayoutKind.Place:
                         WritePlaceRotationAndSize(line, transform);
+                        WriteGlow(line, item, MapLayoutColumn.PlaceOptionsStart);
                         break;
                 }
             }

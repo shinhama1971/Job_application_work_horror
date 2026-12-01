@@ -5,7 +5,7 @@
 #   color 名前 r g b [metal 粗さ [金属らしさ]] [rough 粗さ]
 
 #   prop 名前 x y z 幅 高さ 奥行き 色 光る色 光沢 当たり判定(0/1) [noshadow] [weathering] [room] [glow 範囲 強さ] [model モデルの名前]
-#   place 名前 x y z [yaw 度] [size 幅 高さ 奥行き]   （進行のコードが作る物の置き場所。ファイルの最後にまとめている）
+#   place 名前 x y z [yaw 度] [size 幅 高さ 奥行き] [glow 照らす範囲 強さ]   （進行のコードが作る物の置き場所。ファイルの最後にまとめている）
 #   spot 組の名前 x y z   （候補の場所。同じ組を何行も書き、プレイごとに1つを選ぶ。ヒューズと鍵の落ちている場所）
 #
 #   room を付けた壁は、部屋の角の暗がり（roomOcclusion.hlsli）と水面・鏡のレイ反射が「部屋の形」として使う（32枚まで）。
@@ -254,7 +254,7 @@ prop PropSafeLightDeskShade  -332 -65   -304   5 3 5         warmBulbBody warmBu
 
 # --- 脱出のホールの入口の柱
 
-# --- 進行のコードが作る物の置き場所（place 名前 x y z [yaw 度] [size 幅 高さ 奥行き]）
+# --- 進行のコードが作る物の置き場所（place 名前 x y z [yaw 度] [size 幅 高さ 奥行き] [glow 照らす範囲 強さ]）
 # 物の種類と動き（鍵がかかっているか、非常灯か、最初は隠すか）は Stage1Layout.cpp が決め、置き場所だけをここから読んでいる。
 # yaw は真上から見て +Z を0度とした向き、size は大きさ（照明は器具の幅・厚さ・奥行き、扉・配管は拡大率）。
 place Player                         0 -99 -120
@@ -302,6 +302,7 @@ place Door                           0 -74 40
 place FuseBox                        -35.1 -73.4 35
 
 place ExitPowerPanel                 151.99 -66.93 272.31
+place Stage1ExitSign                 193 -52 255 size 2 3.5 14 glow 60 2.2
 place Stage1EmergencyCharger         -217.5 -90 -103.5 yaw 90
 place Stage1EvidenceTerminal         216.8 -79.5 -42 yaw -90
 place Stage1KeypadDoor               45 -74 110 yaw 90

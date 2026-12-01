@@ -203,7 +203,7 @@ namespace MapLayout.Editor
                 }
                 var allowed = tokens[MapLayoutColumn.Command] == "prop"
                     ? new[] { "noshadow", "weathering", "room", "glow", "model" }
-                    : new[] { "yaw", "size" };
+                    : new[] { "yaw", "size", "glow" };
                 var options = tokens.Skip(tokens[MapLayoutColumn.Command] == "prop" ? MapLayoutColumn.PropOptionsStart : MapLayoutColumn.PlaceOptionsStart).Where(token => !float.TryParse(token,
                     System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _));
                 foreach (var option in options.Where(option => !allowed.Contains(option) && tokens[MapLayoutColumn.Command] == "place"))

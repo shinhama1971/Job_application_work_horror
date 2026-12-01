@@ -53,9 +53,8 @@ namespace
     using EventFeedback::RumbleSpec;
     // 1面の壁の傷み（パネルの継ぎ目・ひび・水の垂れた跡・カビ）の強さ
     constexpr float Stage1WallWeathering = 1.0f;
-    // 看板やランプが周りを照らす光（届く距離と強さ）：ドアの上の表示、扉のランプと監視カメラの目印、周回の目印
-    constexpr float DoorSignGlowRange = 60.0f;
-    constexpr float DoorSignGlowIntensity = 2.2f;
+    // 看板やランプが周りを照らす光（届く距離と強さ）：扉のランプと監視カメラの目印、周回の目印
+    // （ドアの上の表示は、配置ファイルの place Stage1ExitSign の glow で決める）
     constexpr float IndicatorGlowRange = 45.0f;
     constexpr float IndicatorGlowIntensity = 2.0f;
     constexpr float LoopMarkerGlowRange = 40.0f;
@@ -214,8 +213,6 @@ void StageScene::SetupStageSystems()
 // 天井照明だけだった頃は、光源の数の上限（8個）のせいで足せなかった小さな光。
 void StageScene::SetupPracticalLights()
 {
-    m_Objects.exitSign->SetGlowLight(DoorSignGlowRange, DoorSignGlowIntensity);
-    m_Objects.startDoorSign->SetGlowLight(DoorSignGlowRange, DoorSignGlowIntensity);
     m_Objects.doorIndicator->SetGlowLight(IndicatorGlowRange, IndicatorGlowIntensity);
     m_Objects.evidenceMarker->SetGlowLight(IndicatorGlowRange, IndicatorGlowIntensity);
     for (Wall* marker : m_Objects.loopMarkers)

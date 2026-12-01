@@ -1,5 +1,14 @@
 # 作業の引き継ぎ（2026年11月9日）
 
+## 1面の最後のドアの上の赤い表示と、光る物の明るさを Unity で調整できるようにした（12月1日、Claude Code）
+
+- 作者の報告「1面の周回の終わりの、右のライトと上の赤いライトが Unity で調整できない」への対応。
+- 赤い表示（`PropStage1ExitSign`）は位置も明るさもコードに決め打ちだったので、`stage1_props.txt` の `place Stage1ExitSign 193 -52 255 size 2 3.5 14 glow 60 2.2` から読むようにした。開始地点の奥のドアの表示（`PropStage1StartDoorSign`）は、最後のドアからの位置を周回と同じ90度の回転で写して決める（`Stage1Layout.cpp` の `placeDoorSigns`。読み直しにも付いてくる）。
+- `PropPlacement` に `glow`（範囲・強さ）を足した（place 行でも書ける）。
+- Unity：`glow` のある prop・place の子に「照らす光」（Point Light）を作り、その Range・Intensity を書き出す（`MapLayoutEditor.AttachGlowLight`・`WriteGlow`、`MapLayoutItem.HasGlow`）。右のライトは `DoorLampLoopCorner`（prop）で、場所は前から動かせたが、明るさを変える欄がなかった。
+- 確かめたこと：Release・Debug（x64）は警告0。自動撮影（05m・05n）で、両方の表示が前と同じ位置で光っていることを見た。
+- まだ確かめていないこと：Unity での読み込み・書き出し（Unity を開いて「1面を読み込む」→ 照らす光の値を変える →「配置ファイルへ書き出す」で、glow の値が変わるか）。
+
 ## デバッグ画面の「技術の比較（発表用）」と、技術を選んだ理由（12月1日、Claude Code）
 
 - 講評会の指摘「デバッグの状態で DDGI や ACES を調整できるように」「なぜ入れたかを伝えられるように」に対応した。

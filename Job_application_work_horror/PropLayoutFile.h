@@ -76,6 +76,10 @@ struct PropPlacement
     // 大きさ（size。書いてなければ、その物の決まった大きさのまま）
     DirectX::SimpleMath::Vector3 Size = DirectX::SimpleMath::Vector3::One;
     bool HasSize = false;
+    // 自分の光る色で周りを照らす点光源の範囲と強さ（glow。書いてなければ使う側の決まった値のまま）
+    float GlowRange = 0.0f;
+    float GlowStrength = 0.0f;
+    bool HasGlow = false;
     int Line = 0;
 };
 

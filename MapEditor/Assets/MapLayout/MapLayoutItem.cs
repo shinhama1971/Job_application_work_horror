@@ -27,5 +27,7 @@ namespace MapLayout
         // place 行に向き（yaw）・大きさ（size）が書いてあったか
         public bool HasYaw;
         public bool HasSize;
+        // 行に glow（周りを照らす範囲と強さ）が書いてあったか。値は子の「照らす光」の Light の Range と Intensity で調整する
+        public bool HasGlow;
     }
 }

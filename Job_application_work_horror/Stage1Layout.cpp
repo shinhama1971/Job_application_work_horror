@@ -61,12 +61,10 @@ namespace
     constexpr float DoorLintelOverlap = 2.0f;
     // 扉が z の向きに並んでいる（90度回っている）とみなす、回した角度の sin の大きさ
     constexpr float DoorAlongZThreshold = 0.5f;
-    // ドアの上の赤い表示：高さ、ドアの面から手前へ出す距離、大きさ（薄い・高さ・幅）、色、光沢
-    constexpr float DoorSignY = -52.0f;
-    constexpr float DoorSignOffset = 3.0f;
-    constexpr float DoorSignThickness = 2.0f;
-    constexpr float DoorSignHeight = 3.5f;
-    constexpr float DoorSignWidth = 14.0f;
+    // ドアの上の赤い表示：位置と大きさは配置ファイルの place Stage1ExitSign から読む。
+    // glow が書いてないときの、周りを照らす範囲と強さ、色、光沢
+    constexpr float DoorSignGlowRange = 60.0f;
+    constexpr float DoorSignGlowStrength = 2.2f;
     const Color DoorSignDiffuse(0.24f, 0.025f, 0.018f, 1.0f);
     const Color DoorSignEmission(0.30f, 0.005f, 0.002f, 1.0f);
     constexpr float DoorSignShininess = 30.0f;
@@ -399,11 +397,9 @@ namespace Stage1Layout
             m_Objects.sealedDoors[static_cast<std::size_t>(index)] = sealedDoor;
         }
 
-        // 最後のドアの上の赤い非常口の表示（廊下側の面）
+        // 最後のドアの上の赤い非常口の表示（廊下側の面）。位置・大きさ・照らす範囲と強さは、下で配置ファイルから読む
         Wall* stageExitSign = CreateStageProp(
-            "PropStage1ExitSign",
-            Vector3(Stage1EndDoorX - DoorSignOffset, DoorSignY, Stage1EndDoorZ),
-            Vector3(DoorSignThickness, DoorSignHeight, DoorSignWidth),
+            "PropStage1ExitSign", Vector3::Zero, Vector3::One,
             DoorSignDiffuse, DoorSignEmission, DoorSignShininess, false);
         stageExitSign->SetCastsShadow(false);
         m_Objects.exitSign = stageExitSign;
@@ -435,14 +431,33 @@ namespace Stage1Layout
             passageWall->SetWeatheringSurface(true);
         }
 
-        // 最後のドアの上の表示と同じ物を、通路側の同じ位置に置いている（移った瞬間に景色が変わらないように）
+        // 最後のドアの上の表示と同じ物を、通路側の同じ位置に置いている（移った瞬間に景色が変わらないように）。
+        // 最後のドアから見た位置を、周回で移るときと同じに水平に90度回して（(x, z) → (-z, x)）、奥のドアから同じだけ離している
         Wall* startDoorSign = CreateStageProp(
-            "PropStage1StartDoorSign",
-            Vector3(Stage1StartDoorX, DoorSignY, Stage1StartDoorZ - DoorSignOffset),
-            Vector3(DoorSignWidth, DoorSignHeight, DoorSignThickness),
+            "PropStage1StartDoorSign", Vector3::Zero, Vector3::One,
             DoorSignDiffuse, DoorSignEmission, DoorSignShininess, false);
         startDoorSign->SetCastsShadow(false);
         m_Objects.startDoorSign = startDoorSign;
+        const auto placeDoorSigns = [stageExitSign, startDoorSign](const PropPlacement& placement)
+        {
+            const Vector3& position = placement.Position;
+            const Vector3& size = placement.Size;
+            stageExitSign->SetPosition(position.x, position.y, position.z);
+            stageExitSign->SetScale(size.x, size.y, size.z);
+            const float fromDoorX = position.x - Stage1EndDoorX;
+            const float fromDoorZ = position.z - Stage1EndDoorZ;
+            startDoorSign->SetPosition(Stage1StartDoorX - fromDoorZ, position.y, Stage1StartDoorZ + fromDoorX);
+            startDoorSign->SetScale(size.z, size.y, size.x);
+            const float glowRange = placement.HasGlow ? placement.GlowRange : DoorSignGlowRange;
+            const float glowStrength = placement.HasGlow ? placement.GlowStrength : DoorSignGlowStrength;
+            for (Wall* sign : { stageExitSign, startDoorSign })
+            {
+                sign->SetGlowLight(glowRange, glowStrength);
+                sign->SetVisualModel(sign->GetVisualModel());
+            }
+        };
+        placeDoorSigns(At("Stage1ExitSign"));
+        Bind("Stage1ExitSign", placeDoorSigns);
     }
 
     // 曲がり角の器具と、配置ファイルの ExtraLight_・ExtraBattery_ で始まる照明と電池、進み具合ごとの進む先の照明の並び

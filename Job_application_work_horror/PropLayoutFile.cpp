@@ -179,6 +179,14 @@ namespace PropLayoutFile
                     }
                     placement.HasSize = true;
                 }
+                else if (option == "glow")
+                {
+                    if (!(line >> placement.GlowRange >> placement.GlowStrength))
+                    {
+                        return "glow の後に 範囲 強さ が必要";
+                    }
+                    placement.HasGlow = true;
+                }
                 else
                 {
                     return "place の知らない指定: " + option;
