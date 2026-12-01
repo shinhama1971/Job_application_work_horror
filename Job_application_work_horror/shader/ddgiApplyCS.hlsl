@@ -71,5 +71,5 @@ void main(uint3 id : SV_DispatchThreadID)
     // 高さは床から天井までプローブがあるので、横（x・z）だけで弱めている
     const float volumeFade = inside.x * inside.z;
 
-    IndirectOutput[outputPixel] = float4(GetDDGIIrradiance(worldPosition, worldNormal, toCamera, true) * volumeFade, 1.0f);
+    IndirectOutput[outputPixel] = float4(GetDDGIIrradiance(worldPosition, worldNormal, toCamera, true) * volumeFade * IndirectIntensity, 1.0f);
 }

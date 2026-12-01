@@ -54,6 +54,8 @@ namespace Effect
         void Unbind();
 
         uint32_t GetProbeCount() const { return m_ProbeCounts[0] * m_ProbeCounts[1] * m_ProbeCounts[2]; }
+        // 画面に足す間接光の強さ（1 = そのまま）。次の Update から使う
+        void SetIndirectIntensity(float intensity) { m_IndirectIntensity = intensity; }
 
     private:
         // プローブ格子はXYZの3軸。HLSLのuint3 ProbeCountsと同じ要素数にする。
@@ -87,13 +89,16 @@ namespace Effect
             float MaxRayDistance;
             uint32_t ProbeUpdateStride;
             uint32_t ProbeUpdatePhase;
-            uint32_t Padding[3];
+            // 画面に足す間接光の強さ（1 = そのまま。デバッグ画面で、間接光あり・なし・強めを見比べる）
+            float IndirectIntensity;
+            uint32_t Padding[2];
         };
         static_assert(sizeof(DDGIParameters) == 368);
         static_assert(offsetof(DDGIParameters, RayRotation) == 48);
         static_assert(offsetof(DDGIParameters, InverseProjection) == 192);
         static_assert(offsetof(DDGIParameters, ProbeUpdateStride) == 348);
         static_assert(offsetof(DDGIParameters, ProbeUpdatePhase) == 352);
+        static_assert(offsetof(DDGIParameters, IndirectIntensity) == 356);
 
         // Compute Shader が書けて、ほかのシェーダーが読める画像1枚
         struct GpuTexture
@@ -117,6 +122,7 @@ namespace Effect
         bool m_HasGrid = false;
         bool m_Active = false;
         bool m_ResetHistory = true;
+        float m_IndirectIntensity = 1.0f;
 
         DirectX::SimpleMath::Vector3 m_ProbeOrigin;
         DirectX::SimpleMath::Vector3 m_ProbeSpacing;

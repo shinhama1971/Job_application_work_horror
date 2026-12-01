@@ -202,7 +202,7 @@ namespace Effect
             LightNear,
             LightFar);
         buffer.Options = Vector4(
-            static_cast<float>(Tools::TechDemo::DefaultShadowMode), 0.0f, 0.0f, 0.0f);
+            static_cast<float>(Tools::TechDemo::GetShadowMode()), 0.0f, 0.0f, 0.0f);
         UploadBuffer();
     }
 

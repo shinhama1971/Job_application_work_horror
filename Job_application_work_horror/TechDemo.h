@@ -33,4 +33,9 @@ namespace Tools::TechDemo
     inline constexpr bool UseGrassCameraBend = true;
 
     ReflectionMethod GetReflectionMethod();
+    // 懐中電灯の影の方式（なし・硬い影・PCSS）。デバッグ画面で切り替えたときはそれを、ほかは既定（PCSS）を返す
+    ShadowMode GetShadowMode();
+    // デバッグ画面からの切り替え（-1 で既定に戻す）。発表で方式どうしを見比べるため
+    void SetShadowModeOverride(int mode);
+    void SetReflectionMethodOverride(int method);
 }

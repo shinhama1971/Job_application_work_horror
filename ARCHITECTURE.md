@@ -373,7 +373,7 @@ Debug構成では ImGui の Shader debug view で「Light tiles」を選ぶと�
 | 接触影 | SSAOと同じ Compute Shader で、画素ごとに一番強く照らしている点光源の方へ短い光線を深度に沿ってたどり、物の裏に入ったら影にする（半解像度、SSAOと同じぼかし。2チャンネル目）。壁と床は点光源の光に掛ける。懐中電灯はシャドウマップで影を付けている | `ambientOcclusionCS.hlsl`、`screenAmbientOcclusion.hlsli` |
 | 懐中電灯 | 内側・外側の円錐による配光、レンズのむら、シャドウマップ。円錐の中は、周りの約2.2倍の明るさの芯、芯の縁の明るい輪と暗い隙間、ゆがんだ反射鏡の輪で形を付け（`GetFlashlightLensPattern`）、円の中の光の合計は以前と同じにそろえている。距離減衰は届く範囲の端で0になる減衰に、距離の2乗に反比例する物理的な減衰を3割ほど混ぜたもの | `flashlightLighting.hlsli`、`flashlightShadow.hlsli` |
 | 色空間 | テクスチャはガンマ空間のまま読んで計算する。本描画の描き先と環境マップは `R16G16B16A16_FLOAT`（HDR。1を超える明るさを残す）、バックバッファは `R8G8B8A8_UNORM` | `Texture.cpp`、`Renderer.cpp`、`ReflectionProbe.cpp` |
-| トーンマッピング | 画面効果を全部足した後に、ACES の曲線（Narkowicz 2015）を1回だけ掛ける。曲線の75%は輝度に掛けて、懐中電灯の暖かい光や霧の色を保つ。自ら光る色は曲線の逆で HDR の値に直して足し、曲線の後に決めた明るさで見えるようにしている。F1 と `--tonemap legacy` で以前の曲線と見比べられる | `toneMapPS.hlsl`、`toneMapping.hlsli`、`PostProcess`、`FullScreenQuad` |
+| トーンマッピング | 画面効果を全部足した後に、ACES の曲線（Narkowicz 2015）を1回だけ掛ける。曲線の75%は輝度に掛けて、懐中電灯の暖かい光や霧の色を保つ。自ら光る色は曲線の逆で HDR の値に直して足し、曲線の後に決めた明るさで見えるようにしている。F1 の「技術の比較（発表用）」と `--tonemap` で、ACES・Reinhard・以前の曲線・なしを見比べられる（デバッグ画面に、`toneMapPS.hlsl` と同じ式で灰色の明るさの曲線を描いている） | `toneMapPS.hlsl`、`toneMapping.hlsli`、`PostProcess`、`FullScreenQuad` |
 | 露出 | シーンが決めた目標の露出（演出の意図）に、Compute Shaderで測った画面の明るさの対数平均（中央を重く）から求めた目の慣れの倍率（0.95〜1.08）を掛ける。暗い所へは約3秒、明るい所へは約0.4秒で慣れる | `PostProcess`、`autoExposureCS.hlsl`、`exposurePS.hlsl` |
 | 影のまわりのゆがみ | 1面の `StageScene::UpdatePresenceWarp` が、出ている影のうち近い2つを選び、胸の位置と、そこから体の半径（18）だけカメラの右へずらした位置を画面へ写して、画面の上での中心と半径を求める。強さは近さ（18〜140）で、暖かい灯りの下では弱める。`PostProcess::SetPresenceWarps` から画面効果の定数バッファ（b0 の `presenceWarp[2]`）へ渡し、`crtOverlayPS.hlsl` がその円の中だけ、流れる2つのノイズと波で景色をずらして読み直し、ほんの少し暗くして重ねる。円の縁はぼかし、ずらす量は半径に比例させる（遠くの小さい影はゆがみも小さい）。普段（影がいないとき）は景色を読み直さない。演出の強さの設定で弱め、自動撮影と計測では出さない。 |
 | 残像 | 1面の `StageScene::UpdateTensionPulse` が、影の近さ（心拍と同じ `ComputeThreatRate`）が0.45〜0.95の間で強める。`PostProcess` は、強さが0より大きい間だけ、約0.16秒ごとに画面の写し（`m_RenderTexture`）をもう1枚の写し（`m_EchoTexture`）へコピーして止めておき、そのたびにずらす向きと乱数の種を変える。消えている間は写しを捨て、次に出るときはまず今の画面を写す（古い場所の景色が出ないように）。`crtOverlayPS.hlsl` が t1 の止めた画面を、ずらして読み、色を抜いて冷たくし、今の画面との差が大きい所ほど濃く重ねる（最大55%）。横の帯ごとに濃さをむらにしている。演出の強さの設定で弱め、自動撮影と計測では出さない。 |
@@ -452,6 +452,17 @@ Debug構成では ImGui の Shader debug view で「Light tiles」を選ぶと�
 - プレイヤーの水音は、波紋と同じ足元の判定と `PlayerMovement::IsSprinting` で、歩き用・走り用の短い音を選びます。`WaterEffectSystem::IsInsidePuddle` は床のシェーダーと同じマス目・向き・岸のゆがみから、水面の濃さが半分以上の場所を水たまりとします。音源は `tools/generate-water-steps.ps1` で、BigSoundBank の実録から一歩ずつ切り出します。人影・見えない足跡は従来の水音を使い、2面の危険度に渡す歩きと走りの強さも従来どおりです。
 
 **反響（リバーブ）**：`Sound` は、リバーブのエフェクト（`XAudio2CreateReverb`、出力2チャンネル）を掛けたモノラル入力のサブミックスボイス（`m_pReverbVoice`）を作り、反響させる音（`Sound::UsesReverb`。環境音のループ・心拍・呼吸・ラジオ・雨・拾った音以外）のソースボイスを、マスタリングボイスと反響のサブミックスボイスの2か所へ送る（`CreateCueVoice`・`PlayAt`）。位置なしの音の送る量は `UpdateReverb`、位置付きの音は `ApplySpatialMix` から呼ぶ `ApplySpatialReverbSend`（遠いほど多く、さえぎる物があると少し減らす）で決める。響き方（`ReverbEnvironment`：送る量・響きの長さ・最初の反射の遅れ・部屋の大きさ）は、`Game::Update` が約0.2秒ごとに `ReverbProbe::Measure`（`Renderer::GetRoomOcclusion` の壁の長方形へ水平に16本の光線を当てる）で求めて `Sound::SetReverbEnvironment` で渡し、`Sound::UpdateReverb` が約0.5秒かけて近づける。エフェクトの値は、I3DL2 の石の廊下の値をもとに響きの長さと最初の反射の遅れだけを変えて `ReverbConvertI3DL2ToNative` で変換し、変化が一定より大きいときだけ `SetEffectParameters` で送り直す。リバーブを作れない環境では、反響なしで鳴らす。
+
+### デバッグ画面の「技術の比較（発表用）」
+
+講評会の「DDGI や ACES を、デバッグの状態で調整できるように」「なぜ入れたかを伝えられるように」への対応。`DebugUI.cpp` の `DrawTechniqueComparison` が、デバッグ画面（Debug 版の F1）の一番上に出す。
+
+- DDGI：使う・使わない（`Debug::UI::IsGlobalIlluminationEnabled`）と、間接光の強さ（`GetGlobalIlluminationIntensity`。`GameRendering.cpp` が `DDGIVolume::SetIndirectIntensity` へ渡し、`DDGIParameters` の空いていた余白 `IndirectIntensity` で `ddgiApplyCS.hlsl` が間接光に掛ける）。
+- トーンマッピング：ACES・Reinhard・以前の曲線・なし（`PostProcess::SetToneMapMode`）と自動露出。`toneMapPS.hlsl` と同じ式で、灰色の明るさの曲線を ImGui の線で描く。
+- 懐中電灯の影（PCSS・硬い影・なし）と水たまりの反射（レイ反射・SSR・キューブマップ・なし）：`Tools::TechDemo::SetShadowModeOverride`・`SetReflectionMethodOverride` で切り替える。`ShadowMap` は `TechDemo::GetShadowMode()` を読む。撮影・計測の `--reflection` は、デバッグ画面より優先する。
+- それぞれの横に、その段階の GPU の時間（`GpuTimer`）を出す。その場面で動いていなければ「この場面では動いていない」と出す。
+- 説明を日本語で出すため、`Debug::UI::Init` で Windows の日本語のフォント（メイリオ・游ゴシック・MS ゴシックの順に探す）を読む。見つからなければ ImGui の標準のフォントのまま。
+- Release 版では何も変わらない（強さは1、方式は既定）。
 
 ## dynamic_castの方針
 

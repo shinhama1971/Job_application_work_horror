@@ -94,7 +94,7 @@ C++20・DirectX 11・HLSL で作った、一人称視点の探索ホラーゲー
 | 息を止める（2面のロッカーの中） | `Space` 長押し | RB 長押し |
 | ポーズ（やり直し・タイトルへ・終了、描画の設定） | `Esc` / `P` | START |
 
-Debug 版では `F1` でデバッグ画面（ImGui）を開き、描画の切り替え・演出の値・小物の配置を確かめられます。
+Debug 版では `F1` でデバッグ画面（ImGui）を開き、描画の切り替え・演出の値・小物の配置を確かめられます。一番上の「技術の比較（発表用）」で、DDGI（強さも）・トーンマッピング（ACES・Reinhard・なし。曲線のグラフ付き）・懐中電灯の影（PCSS・硬い影・なし）・水たまりの反射を、その場で切り替えて見比べられます。それぞれに GPU の時間と、なぜ入れたかの説明が出ます。
 
 ## ビルドと起動
 
@@ -116,6 +116,7 @@ Debug 版では `F1` でデバッグ画面（ImGui）を開き、描画の切り
 
 - [ARCHITECTURE.md](ARCHITECTURE.md)：クラスの役割、所有権、更新・描画の順番、定数バッファの一覧
 - [docs/README_詳細.md](docs/README_詳細.md)：機能ごとの詳しい説明・計測値・経緯（以前の README の全文）
+- [docs/技術を選んだ理由.md](docs/技術を選んだ理由.md)：DDGI・ACES・PCSS・レイ反射を、なぜ入れたか（解決したかった問題・ほかの方法との比較・重さ・発表での見せ方）
 - [docs/AI_USAGE.md](docs/AI_USAGE.md)：AI（Claude Code・Codex）をどこに使ったか
 - [docs/HANDOFF.md](docs/HANDOFF.md)：作業ごとの記録
 - [docs/QUALITY_BENCHMARK_20261031.md](docs/QUALITY_BENCHMARK_20261031.md)、[docs/FOREST_GRASS_BENCHMARK_20261106.md](docs/FOREST_GRASS_BENCHMARK_20261106.md)：計測の記録

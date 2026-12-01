@@ -640,6 +640,7 @@ namespace Core
         context->RSGetViewports(&viewportCount, &viewport);
         const int giUpdateOverride = Tools::CaptureMode::GetGIUpdateFramesOverride();
         const int giUpdateFrames = giUpdateOverride > 0 ? giUpdateOverride : Debug::UI::GetGIUpdateFrames();
+        m_GlobalIllumination->SetIndirectIntensity(Debug::UI::GetGlobalIlluminationIntensity());
         if (m_GlobalIllumination->Update(
                 m_TiledLighting->GetLightSRV(), m_TiledLighting->GetLightCount(),
                 Renderer::GetLight(), m_Camera.GetPosition(), giView, static_cast<uint32_t>(giUpdateFrames)))

@@ -258,6 +258,7 @@ namespace Effect
         p.BounceStrength = BounceStrength;
         p.ResetHistory = m_ResetHistory ? 1.0f : 0.0f;
         p.MaxRayDistance = MaxRayDistance;
+        p.IndirectIntensity = (std::max)(m_IndirectIntensity, 0.0f);
         UploadParameters();
         m_ResetHistory = false;
 

@@ -17,6 +17,10 @@
 #include "PostProcess.h"
 #include "Renderer.h"
 #include "Scene.h"
+#include "TechDemo.h"
+
+#include <algorithm>
+#include <filesystem>
 
 // ENABLE_IMGUIはDebug構成でだけ定義している。Releaseでは下の関数はほとんど何もしない
 #if defined(ENABLE_IMGUI)
@@ -71,6 +75,21 @@ namespace
     bool g_AutoExposure = true;
     // トーンマッピングの曲線（0 = ACES、1 = HDRにする前に近い曲線。Effect::ToneMapMode の番号）
     int g_ToneMapMode = static_cast<int>(Effect::ToneMapMode::Aces);
+    // 「技術の比較」で選ぶ値：DDGI の間接光の強さ、懐中電灯の影の方式、水たまりの反射の方式（どれも初めは本編と同じ）
+    float g_GIIntensity = 1.0f;
+    int g_ShadowModeChoice = static_cast<int>(Tools::TechDemo::DefaultShadowMode);
+    int g_ReflectionChoice = static_cast<int>(Tools::TechDemo::DefaultReflectionMethod);
+    // DDGI の強さのスライダーの上限（強めにして、間接光がどこに効いているかを見せる）
+    constexpr float MaxGIIntensitySlider = 3.0f;
+    // トーンマッピングの曲線のグラフ：大きさ、横軸（HDRの明るさ）の一番右、線を引く点の数と太さ
+    constexpr float ToneCurveWidth = 380.0f;
+    constexpr float ToneCurveHeight = 150.0f;
+    constexpr float ToneCurveMaxInput = 6.0f;
+    constexpr int ToneCurveSamples = 64;
+    constexpr float ToneCurveThickness = 2.0f;
+    constexpr float ToneCurveSelectedThickness = 3.5f;
+    // 日本語のフォントの大きさ（Windows に入っているフォントを読む。見つからなければ ImGui の標準のフォント）
+    constexpr float JapaneseFontSize = 17.0f;
     // 直近のフレーム時間（グラフ表示用。この数だけ覚えている）と、次に書く位置
     constexpr int FrameHistoryCount = 120;
     float g_FrameTimes[FrameHistoryCount]{};
@@ -105,6 +124,18 @@ bool Debug::UI::Init(HWND window)
     // キーボードで項目を選べるようにし、窓の配置は imgui_debug_layout.ini に保存している
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.IniFilename = "imgui_debug_layout.ini";
+
+    // 日本語の説明を出すため、Windows に入っている日本語のフォントを読んでいる（漢字は常用漢字の範囲）。
+    // 見つからない PC では ImGui の標準のフォント（英数字だけ）のまま
+    for (const char* fontPath : { "C:\\Windows\\Fonts\\meiryo.ttc", "C:\\Windows\\Fonts\\YuGothM.ttc", "C:\\Windows\\Fonts\\msgothic.ttc" })
+    {
+        std::error_code error;
+        if (std::filesystem::exists(fontPath, error) &&
+            io.Fonts->AddFontFromFileTTF(fontPath, JapaneseFontSize, nullptr, io.Fonts->GetGlyphRangesJapanese()) != nullptr)
+        {
+            break;
+        }
+    }
 
     ImGui::StyleColorsDark();
     ImGuiStyle& style = ImGui::GetStyle();
@@ -181,6 +212,9 @@ void Debug::UI::ApplyTuning(Effect::PostProcess& postProcess)
         g_DebugViewMode, g_WallDampStrength);
     postProcess.SetAutoExposureEnabled(g_AutoExposure);
     postProcess.SetToneMapMode(static_cast<Effect::ToneMapMode>(g_ToneMapMode));
+    // 「技術の比較」で選んだ影と反射の方式
+    Tools::TechDemo::SetShadowModeOverride(g_ShadowModeChoice);
+    Tools::TechDemo::SetReflectionMethodOverride(g_ReflectionChoice);
 
     if (!g_OverridePostProcess)
     {
@@ -517,6 +551,180 @@ namespace
         ImGui::Separator();
     }
 
+    // --- 技術の比較（発表・講評会用）：DDGI・トーンマッピング・影・反射を、その場で切り替え・調整し、なぜ入れたかを画面に出す
+
+    // ACES の曲線（toneMapping.hlsli の AcesFilmic と同じ係数。Narkowicz 2015 の近似）
+    float AcesCurve(float value)
+    {
+        constexpr float A = 2.51f;
+        constexpr float B = 0.03f;
+        constexpr float C = 2.43f;
+        constexpr float D = 0.59f;
+        constexpr float E = 0.14f;
+        return std::clamp((value * (A * value + B)) / (value * (C * value + D) + E), 0.0f, 1.0f);
+    }
+
+    // トーンマッピングの曲線の、灰色の明るさでの値（toneMapPS.hlsl と同じ式）。横軸が HDR の明るさ、縦軸が画面の明るさ（0〜1）
+    float ToneCurve(int mode, float value)
+    {
+        constexpr float AcesExposure = 0.85f;      // toneMapping.hlsli の ACES_EXPOSURE
+        constexpr float LegacyAcesBlend = 0.28f;   // toneMapPS.hlsl の LEGACY_ACES_BLEND
+        switch (static_cast<Effect::ToneMapMode>(mode))
+        {
+        case Effect::ToneMapMode::Aces:
+            return AcesCurve(value * AcesExposure);
+        case Effect::ToneMapMode::Reinhard:
+        {
+            const float exposed = value * AcesExposure;
+            return std::clamp(exposed / (1.0f + exposed), 0.0f, 1.0f);
+        }
+        case Effect::ToneMapMode::Legacy:
+            return std::clamp(value + (AcesCurve(value) - value) * LegacyAcesBlend, 0.0f, 1.0f);
+        default:
+            return std::clamp(value, 0.0f, 1.0f);
+        }
+    }
+
+    // トーンマッピングの曲線を、ImGui の線で描いている（選んでいる曲線は太く）。1を超える明るさをどう丸めるかが見える
+    void DrawToneCurves()
+    {
+        struct CurveStyle
+        {
+            int Mode;
+            ImU32 Color;
+            const char* Label;
+        };
+        const CurveStyle curves[] = {
+            { static_cast<int>(Effect::ToneMapMode::Passthrough), IM_COL32(150, 150, 150, 255), "なし（1で切る）" },
+            { static_cast<int>(Effect::ToneMapMode::Reinhard), IM_COL32(90, 170, 255, 255), "Reinhard" },
+            { static_cast<int>(Effect::ToneMapMode::Aces), IM_COL32(255, 170, 60, 255), "ACES" },
+        };
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        ImDrawList* drawList = ImGui::GetWindowDrawList();
+        const auto toScreen = [&](float input, float output)
+        {
+            return ImVec2(origin.x + input / ToneCurveMaxInput * ToneCurveWidth,
+                origin.y + ToneCurveHeight - output * ToneCurveHeight);
+        };
+        drawList->AddRectFilled(origin, ImVec2(origin.x + ToneCurveWidth, origin.y + ToneCurveHeight), IM_COL32(18, 18, 22, 255));
+        // 横軸の 1（ふつうの画像の明るさの上限）に縦の線
+        drawList->AddLine(toScreen(1.0f, 0.0f), toScreen(1.0f, 1.0f), IM_COL32(80, 80, 80, 255));
+        for (const CurveStyle& curve : curves)
+        {
+            std::array<ImVec2, ToneCurveSamples> points{};
+            for (int index = 0; index < ToneCurveSamples; ++index)
+            {
+                const float input = ToneCurveMaxInput * static_cast<float>(index) / static_cast<float>(ToneCurveSamples - 1);
+                points[static_cast<std::size_t>(index)] = toScreen(input, ToneCurve(curve.Mode, input));
+            }
+            const float thickness = curve.Mode == g_ToneMapMode ? ToneCurveSelectedThickness : ToneCurveThickness;
+            drawList->AddPolyline(points.data(), ToneCurveSamples, curve.Color, ImDrawFlags_None, thickness);
+        }
+        ImGui::Dummy(ImVec2(ToneCurveWidth, ToneCurveHeight));
+        bool first = true;
+        for (const CurveStyle& curve : curves)
+        {
+            if (!first)
+            {
+                ImGui::SameLine();
+            }
+            first = false;
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(curve.Color), "[%s]", curve.Label);
+        }
+        ImGui::TextDisabled("横：HDR の明るさ（0〜6。縦の線が 1）　縦：画面の明るさ（0〜1）");
+    }
+
+    // GPU の時間を「GPU 1.23 ms」の形で、項目の横に出している（測れていなければ何も出さない）
+    void DrawPassCost(Core::Game* game, GpuPass pass)
+    {
+        GpuTimer* gpuTimer = game == nullptr ? nullptr : game->GetGpuTimer();
+        if (gpuTimer == nullptr)
+        {
+            return;
+        }
+        // これより短い時間は、この場面では動いていないとみなす（森では部屋の形がないので DDGI を使わない、など）
+        constexpr float IdleMilliseconds = 0.005f;
+        const GpuTiming timing = gpuTimer->GetTiming(pass);
+        if (timing.Status == GpuTimingStatus::Skipped ||
+            (timing.Status == GpuTimingStatus::Available && timing.Milliseconds < IdleMilliseconds))
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("（この場面では動いていない）");
+        }
+        else if (timing.Status == GpuTimingStatus::Available)
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("GPU %.2f ms", timing.Milliseconds);
+        }
+    }
+
+    void DrawTechniqueComparison(Core::Game* game)
+    {
+        if (!ImGui::CollapsingHeader("技術の比較（発表用）", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            return;
+        }
+        ImGui::TextWrapped("切り替えると、その場で画面が変わる。上の「Pause gameplay while tuning」で、止めたまま見比べられる。");
+
+        // 1. DDGI（間接光）
+        ImGui::SeparatorText("間接光（DDGI）");
+        ImGui::Checkbox("使う##ddgi", &g_GlobalIllumination);
+        DrawPassCost(game, GpuPass::GlobalIllumination);
+        ImGui::BeginDisabled(!g_GlobalIllumination);
+        ImGui::SliderFloat("強さ##ddgi", &g_GIIntensity, 0.0f, MaxGIIntensitySlider, "%.2f");
+        ImGui::EndDisabled();
+        ImGui::TextWrapped(
+            "なぜ：懐中電灯や照明の光は、壁や床で跳ね返って周りもうっすら照らす（間接光）。これがないと、光の当たらない所が"
+            "真っ黒になり、部屋の広さや形が分からない。懐中電灯もちらつく照明も動くので、前もって焼き込む方法ではなく、"
+            "毎フレーム計算する DDGI を選んだ。DirectX 11 にはレイトレーシングがないので、光線を部屋の形（壁の箱）に当てる計算に置き換えている。");
+
+        // 2. トーンマッピング（ACES）
+        ImGui::SeparatorText("トーンマッピング（ACES）");
+        ImGui::RadioButton("ACES", &g_ToneMapMode, static_cast<int>(Effect::ToneMapMode::Aces));
+        ImGui::SameLine();
+        ImGui::RadioButton("Reinhard", &g_ToneMapMode, static_cast<int>(Effect::ToneMapMode::Reinhard));
+        ImGui::SameLine();
+        ImGui::RadioButton("HDRの前", &g_ToneMapMode, static_cast<int>(Effect::ToneMapMode::Legacy));
+        ImGui::SameLine();
+        ImGui::RadioButton("なし", &g_ToneMapMode, static_cast<int>(Effect::ToneMapMode::Passthrough));
+        ImGui::Checkbox("自動露出（暗さに目が慣れる）", &g_AutoExposure);
+        DrawPassCost(game, GpuPass::PostProcess);
+        DrawToneCurves();
+        ImGui::TextWrapped(
+            "なぜ：電球の明るさと暗闇の差がとても大きいので、明るさを1で切らずに計算し（HDR）、最後に画面の0〜1へ丸める。"
+            "丸めないと電球のまわりが白く平らに飛び、Reinhard は明るい所が灰色にくすむ。ACES は暗い所を締めたまま、"
+            "明るい所をなめらかに白へ寄せるので、暗闇の怖さを保ちながら電球や懐中電灯の光が自然に見える。");
+
+        // 3. 懐中電灯の影
+        ImGui::SeparatorText("懐中電灯の影");
+        ImGui::RadioButton("PCSS（柔らかい影）", &g_ShadowModeChoice, static_cast<int>(Tools::TechDemo::ShadowMode::Pcss));
+        ImGui::SameLine();
+        ImGui::RadioButton("硬い影", &g_ShadowModeChoice, static_cast<int>(Tools::TechDemo::ShadowMode::Hard));
+        ImGui::SameLine();
+        ImGui::RadioButton("なし##shadow", &g_ShadowModeChoice, static_cast<int>(Tools::TechDemo::ShadowMode::Off));
+        DrawPassCost(game, GpuPass::Shadow);
+        ImGui::TextWrapped(
+            "なぜ：懐中電灯は手で持つ小さな光なので、物の根元の影はくっきり、離れた壁の影はぼやけるのが本物らしい。"
+            "遮る物までの距離から、影の縁のぼかし幅を画素ごとに変えている（PCSS）。硬い影はどこも同じくっきりで作り物に見え、"
+            "影がないと物が浮いて見える。");
+
+        // 4. 水たまりの反射
+        ImGui::SeparatorText("水たまりの反射");
+        ImGui::RadioButton("レイ反射", &g_ReflectionChoice, static_cast<int>(Tools::TechDemo::ReflectionMethod::RoomRay));
+        ImGui::SameLine();
+        ImGui::RadioButton("SSR", &g_ReflectionChoice, static_cast<int>(Tools::TechDemo::ReflectionMethod::ScreenSpace));
+        ImGui::SameLine();
+        ImGui::RadioButton("キューブマップ", &g_ReflectionChoice, static_cast<int>(Tools::TechDemo::ReflectionMethod::CubeMap));
+        ImGui::SameLine();
+        ImGui::RadioButton("なし##reflection", &g_ReflectionChoice, static_cast<int>(Tools::TechDemo::ReflectionMethod::Off));
+        DrawPassCost(game, GpuPass::Reflection);
+        ImGui::TextWrapped(
+            "なぜ：景色を2回描く平面反射は重いので、床のシェーダーの中で反射の光線を飛ばしている。SSR は画面に映っている物しか"
+            "映せず、キューブマップは映る位置がずれる。レイ反射は、画面の外へ出た光線を部屋の形と小物の箱に当て、"
+            "真上の電球や画面の外の扉も水面に映す。");
+        ImGui::Separator();
+    }
+
     // 自動露出・トーンマッピングの切り替えと、画面効果の値を1つずつ調整するスライダー（上書きをオンにしたときだけ操作できる）、
     // 画面効果の演出を試しに再生するボタン
     void DrawPostProcessControls(Effect::PostProcess& postProcess)
@@ -585,6 +793,8 @@ void Debug::UI::Draw(Effect::PostProcess& postProcess)
             "Pause gameplay while tuning", &g_PauseGameplay);
 
         Core::Game* game = Core::Game::GetInstance();
+        // 発表で一番使うので、技術の比較を一番上に置いている
+        DrawTechniqueComparison(game);
         DrawPerformanceSection(game);
         DrawSceneStats(game);
         DrawStage2EventSection(game);
@@ -652,6 +862,15 @@ bool Debug::UI::IsGlobalIlluminationEnabled()
     return g_GlobalIllumination;
 #else
     return true;
+#endif
+}
+
+float Debug::UI::GetGlobalIlluminationIntensity()
+{
+#if defined(ENABLE_IMGUI)
+    return g_GIIntensity;
+#else
+    return 1.0f;
 #endif
 }
 

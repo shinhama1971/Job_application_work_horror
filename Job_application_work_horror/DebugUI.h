@@ -43,6 +43,8 @@ namespace Debug
         // DDGI の間接光を使うか（使わない場合との比較用。Release 版ではいつも使う）
         static bool IsGlobalIlluminationEnabled();
         static int GetGIUpdateFrames();
+        // DDGI の間接光の強さ（1 = そのまま。Release 版ではいつも 1）
+        static float GetGlobalIlluminationIntensity();
         // 描いた物と省いた物の数を受け取っている（デバッグ画面に表示するため）
         static void SetCullingStats(
             unsigned int mainDrawn,

@@ -47,7 +47,8 @@ cbuffer DDGIBuffer : register(SIGNAL_LOST_CBUFFER_REGISTER(SIGNAL_LOST_DDGI_PARA
     float MaxRayDistance;       // 光線を追う一番遠い距離（どこにも当たらなければこの距離）
     uint ProbeUpdateStride;     // 全プローブを何フレームに分けて更新するか
     uint ProbeUpdatePhase;      // このフレームで更新する、通し番号の余り
-    uint3 DDGIPadding;
+    float IndirectIntensity;    // 画面に足す間接光の強さ（1 = そのまま。デバッグ画面で見比べる用）
+    uint2 DDGIPadding;
 };
 
 // 放射照度の画像（1プローブ = 8x8画素 + まわり1画素の縁）と、距離の画像（16x16画素 + 縁。x = 平均、y = 2乗の平均）。
