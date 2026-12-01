@@ -2,8 +2,8 @@
 
 C++20・DirectX 11・HLSL で作っているホラーゲーム「通信途絶 / SIGNAL LOST」（就職作品）です。
 ゲーム本体は `Job_application_work_horror/`、Unity のマップエディターは `MapEditor/` にあります。
-仕組みの説明は [ARCHITECTURE.md](ARCHITECTURE.md)、遊び方と機能の一覧は [README.md](README.md)、
-AI の使い方の記録は [docs/AI_USAGE.md](docs/AI_USAGE.md)、作業の引き継ぎは [docs/HANDOFF.md](docs/HANDOFF.md) を読んでください。
+文書の一覧は [docs/README.md](docs/README.md) にあります。仕組みの詳しい説明は [docs/詳細/ARCHITECTURE_詳細.md](docs/詳細/ARCHITECTURE_詳細.md)、
+機能ごとの詳しい説明は [docs/詳細/README_詳細.md](docs/詳細/README_詳細.md)、作業の引き継ぎは [docs/詳細/HANDOFF.md](docs/詳細/HANDOFF.md) を読んでください。
 
 ## 作者との約束
 
@@ -21,4 +21,5 @@ AI の使い方の記録は [docs/AI_USAGE.md](docs/AI_USAGE.md)、作業の引�
   確認のためだけにコードへ一時的な処理を入れるときは、行の終わりに `// TEMPVERIFY` を付け、終わったら必ず消して、`git diff` で関係ない行まで消していないか確かめる。
 - 文字と改行の確認：`Job_application_work_horror/tools/check-text-format.ps1 -Path <ファイル>`（.hlsl に BOM を付けない、改行を混ぜない）。
   日本語を含む .ps1 は BOM 付き UTF-8 にする（PowerShell 5.1 で文字化けしないため）。
-- 機能を足したら README・ARCHITECTURE・docs/AI_USAGE.md も更新する。
+- 機能を足したら、`docs/詳細/` の README_詳細・ARCHITECTURE_詳細・AI_USAGE_詳細・HANDOFF に詳しく書く。
+  表に出る README.md・ARCHITECTURE.md・docs/AI_USAGE.md は**短く見やすく保つ**（企業の人が読む物）。大きな機能のときだけ、1行か表の1行を足す。

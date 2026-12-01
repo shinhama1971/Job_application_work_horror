@@ -56,15 +56,14 @@ if ($LASTEXITCODE -ne 0 -or $files.Count -eq 0) {
 
 New-Item -ItemType Directory -Force $sourceDir | Out-Null
 # 提出物に入れない、作業用のメモと使わなくなったコード（リポジトリには残す）。
-#   AI へ出した指示の下書き（codex_prompt_*.md。何を任せたかは AI_USAGE.md に書いてある）、数値の確認メモ、
+#   制作の途中のメモ（docs/内部メモ：AI へ出した指示の下書き・数値の確認メモなど。何を任せたかは AI_USAGE.md に書いてある）、
 #   使わなくなった古いコードとシェーダー（retired-code・retired-shaders）、
 #   AI（Claude Code）への作業の決まり（CLAUDE.md）、git の設定のファイル（ビルドにも読むのにも要らない）
 $internalOnly = @(
     "CLAUDE.md",
     ".gitignore",
     ".gitattributes",
-    "docs/codex_prompt_*",
-    "docs/NUMERIC_CONSTANTS_AUDIT.md",
+    "docs/内部メモ/*",
     "docs/retired-code/*",
     "docs/retired-shaders/*"
 )
