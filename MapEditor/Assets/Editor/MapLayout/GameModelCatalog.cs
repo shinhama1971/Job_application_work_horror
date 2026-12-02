@@ -1,7 +1,8 @@
 // ============================================================================
 // ファイルの役割: 配置ファイルの物を、ゲームと同じ FBX のモデルで表示するための表を作っている。
 // ・モデルの FBX は、ゲームの assets/model から Assets/GameModels へ写している（Git には入れない。元はゲームの側）。
-// ・prop 行の model の名前と、FBX・標準の大きさ・長い向きへ回すかは、ゲームの Wall.cpp の表を読んでいる（表を二重に持たない）。
+// ・prop 行の model の名前と、FBX・標準の大きさ・長い向きへ回すかは、ゲームの WallVisualModel.cpp の表を読んでいる（表を二重に持たない）。
+//   表は Wall.cpp から WallVisualModel.cpp へ移したことがあるので、Wall で始まる .cpp をまとめて読み、また移っても箱にならないようにしている。
 // ・place 行の物の種類（扉・照明・電池など）は、ゲームの Stage1Layout.cpp・Stage2Layout.cpp・Stage3Scene.cpp の builder.Create<種類>("名前") と、
 //   名前の配列・作る関数（createDrainValve・createLocker・addCeilingFixture・makeSwitch）から読み取っている。
 //   名前が ExtraLight_・ExtraBattery_ で始まる place は、何個でも置ける照明と電池（ゲームの LayoutExtras.h）。
@@ -12,6 +13,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
@@ -20,7 +22,7 @@ namespace MapLayout.Editor
 {
     public static class GameModelCatalog
     {
-        // Wall.cpp の見た目のモデル（配置ファイルの model の名前で引く）
+        // WallVisualModel.cpp の見た目のモデル（配置ファイルの model の名前で引く）
         public sealed class WallModel
         {
             public string AssetPath;      // Unity の中の FBX
@@ -96,7 +98,21 @@ namespace MapLayout.Editor
             return AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + "/" + relativePath);
         }
 
-        // Wall.cpp の表: { "名前", "assets/model/props/xxx.fbx", Vector3(幅, 高さ, 奥行き), true/false, ...
+        // ゲームの Wall の .cpp（Wall.cpp・WallVisualModel.cpp など）を、名前の順につないで読んでいる。
+        // 見た目のモデルの表と部位の表は、今は WallVisualModel.cpp にある
+        static string ReadWallSources()
+        {
+            var files = Directory.GetFiles(GameDirectory, "Wall*.cpp");
+            System.Array.Sort(files, System.StringComparer.Ordinal);
+            var text = new StringBuilder();
+            foreach (var file in files)
+            {
+                text.AppendLine(File.ReadAllText(file));
+            }
+            return text.ToString();
+        }
+
+        // WallVisualModel.cpp の表: { "名前", "assets/model/props/xxx.fbx", Vector3(幅, 高さ, 奥行き), true/false, ...
         public static Dictionary<string, WallModel> WallModels
         {
             get
@@ -106,7 +122,7 @@ namespace MapLayout.Editor
                     return s_WallModels;
                 }
                 s_WallModels = new Dictionary<string, WallModel>();
-                var text = File.ReadAllText(Path.Combine(GameDirectory, "Wall.cpp"));
+                var text = ReadWallSources();
                 var pattern = new Regex(@"\{\s*""(?<name>\w+)"",\s*""assets/model/(?<assetPath>[^""]+)"",\s*Vector3\((?<size>[^)]*)\),\s*(?<followsLongestAxis>true|false)");
                 foreach (Match match in pattern.Matches(text))
                 {
@@ -116,6 +132,11 @@ namespace MapLayout.Editor
                         Size = ParseVector(match.Groups["size"].Value),
                         FollowsLongestAxis = match.Groups["followsLongestAxis"].Value == "true",
                     };
+                }
+                // 表が見つからないと、model を指定した物がすべて箱のまま表示される。黙って箱にならないように知らせている
+                if (s_WallModels.Count == 0)
+                {
+                    Debug.LogWarning("ゲームの見た目のモデルの表が見つかりませんでした（Wall*.cpp）。model を指定した物は箱で表示します: " + GameDirectory);
                 }
                 return s_WallModels;
             }
@@ -177,7 +198,7 @@ namespace MapLayout.Editor
 
         static Dictionary<string, Dictionary<string, Color>> s_PartColors;
 
-        // モデルの部位の色（FBX の場所 → 部位の名前 → 色）。ゲームの PropModel::Append の呼び出しと、Wall.cpp の部位の表から読んでいる。
+        // モデルの部位の色（FBX の場所 → 部位の名前 → 色）。ゲームの PropModel::Append の呼び出しと、WallVisualModel.cpp の部位の表から読んでいる。
         // 配置ファイルの色で塗る部位（Wall の Main・Lens）は、ここには入れず、呼ぶ側が配置ファイルの色を使う
         public static Dictionary<string, Color> PartColors(string assetPath)
         {
@@ -217,12 +238,14 @@ namespace MapLayout.Editor
                         s_PartColors[call.Groups[1].Value] = parts;
                     }
                 }
-                // Wall.cpp の部位の表（{ "Binder", Color(...), false } と、HandlePart などの名前の付いた部位）
+                // WallVisualModel.cpp の部位の表（{ "Binder", Color(...), false } と、HandlePart などの名前の付いた部位）。
+                // 同じ名前の部位が2つあるとき（棚などの Handle と、扉の DoorHandlePart の Handle）は、先に書いた方を使う。
+                // 扉（door.fbx）の部位の色は、上の Door.cpp の PropModel::Append から FBX の場所で引くので、ここは使わない
                 var wallParts = new Dictionary<string, Color>();
-                var wallText = File.ReadAllText(Path.Combine(GameDirectory, "Wall.cpp"));
+                var wallText = ReadWallSources();
                 foreach (Match match in Regex.Matches(wallText, @"\{\s*""(\w+)"",\s*Color\(([^)]*)\),\s*false"))
                 {
-                    if (TryParseColor(match.Groups[2].Value, out var wallColor))
+                    if (!wallParts.ContainsKey(match.Groups[1].Value) && TryParseColor(match.Groups[2].Value, out var wallColor))
                     {
                         wallParts[match.Groups[1].Value] = wallColor;
                     }

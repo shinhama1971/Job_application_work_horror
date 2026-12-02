@@ -12,7 +12,7 @@
 - まだ確かめていないこと：音つきの実機の見え方（自動撮影は音なし）。森の場面で歩いてテープを押しのける見え方（撮影の道順はテープを通らない）。
 - 追加（12月2日、作者の希望）：テープを門柱2本（`LabGatePost*`）の間に張り直した（`place CautionTapeLeft/Right` の `size` が柱の太さと高さ。`ForestScene.cpp` の `MakeTapePost`・`TapeKnotOnSurface`）。`prop CautionTapePost*` は外した。タイトルの最後の場面と稲光の位置を門柱の手前へ動かした。
 - 追加（同）：森の研究所の扉を1面の扉と同じモデルにした（`WallVisualModel.cpp` の表に `door` を足し、`forest_props.txt` の `LabDoor` を `model door` に）。`--forest` と `--title` の撮影で見た目を確かめた。Release・Debug は警告0。
-- 気づいたこと（未対応）：Unity の `GameModelCatalog.cs` は、prop のモデルの表を `Wall.cpp` から読んでいるが、表は `WallVisualModel.cpp` へ移っている（11月の分割）。Unity で prop のモデルが箱のまま表示されるかもしれない。
+- 直したこと（同、作者の依頼）：Unity の `GameModelCatalog.cs` が、prop のモデルの表をまだ `Wall.cpp` から読んでいた。表は11月の分割で `WallVisualModel.cpp` へ移っていたので、`model` の付いた物（棚・机・警告灯・森の木や岩・門柱・扉など）がすべて箱で表示されていた。`Wall*.cpp` をまとめて読むようにし、表が見つからないときは Unity のコンソールに警告を出す。同じ名前の部位の色（棚の `Handle` と扉の `Handle`）は先に書いた方を使い、扉の部位の色は `Door.cpp` の `PropModel::Append` から引く。
 
 ## 文書を短く見やすく整理した（12月1日、Claude Code）
 
