@@ -21,7 +21,7 @@ color rockColor     0.15  0.15  0.14   rough 0.85    # 苔のない岩
 color concrete      0.34  0.36  0.33                 # 研究所の打ちっぱなしのコンクリート
 color trimColor     0.075 0.08  0.075  rough 0.70    # 階の境目の帯
 color darkMetal     0.24  0.25  0.24   metal 0.50 0.75    # 扉の枠・アンテナ・街灯の柱（錆びて黒ずんだ鉄）
-color doorColor     0.10  0.085 0.07   rough 0.60    # 研究所の扉
+color doorColor     0.30  0.13  0.07   rough 0.58    # 研究所の扉（1面の扉と同じ木の色。Door.cpp の DoorWoodColor）
 color glass         0.015 0.02  0.022  rough 0.08    # 暗い窓
 color windowLit     0.95  0.70  0.42                 # 明かりのついた窓（2階）
 color signColor     0.42  0.42  0.38   rough 0.70    # 入口の横の銘板
@@ -58,10 +58,11 @@ prop LabRoofUnit1     25    59    385      30 12 20     darkMetal none 20 1
 prop LabRoofUnit2      2    57    330      14 8 14      darkMetal none 20 1
 prop LabRoofDuct      40    55.5  345      4 5 60       darkMetal none 20 0
 # 入口：扉・枠・ひさし・玄関の灯り・銘板
-prop LabDoor           -0.478   -76.216  297.4   26.112 47.569 1.2     doorColor none 10 1
-prop LabDoorFrameLeft  -15.041 -75.182 297.2  3.013 49.637 2        darkMetal none 20 0
-prop LabDoorFrameRight  14.084 -75.182 297.2  3.013 49.637 2        darkMetal none 20 0
-prop LabDoorFrameTop    -0.478  -50.88 297.2  32.138 3.102 2        darkMetal none 20 0
+# 扉は1面の扉と同じモデル（model door。鏡板・縁の飾り・真鍮の取っ手）。モデルの厚さ4に合わせ、枠も厚くして扉を少し奥へ収めている
+prop LabDoor           -0.478   -76.216  297.4   26.112 47.569 4     doorColor none 8 1 model door
+prop LabDoorFrameLeft  -15.041 -75.182 297.2  3.013 49.637 4.4      darkMetal none 20 0
+prop LabDoorFrameRight  14.084 -75.182 297.2  3.013 49.637 4.4      darkMetal none 20 0
+prop LabDoorFrameTop    -0.478  -50.88 297.2  32.138 3.102 4.4      darkMetal none 20 0
 prop LabCanopy         -0.478   -47.261  289     46.198 2.585 18     concrete none 4 1
 prop LabPorchLight     0  -51.6 292     2.6 3.2 2.6   warmBulbBody warmBulb 30 0 noshadow glow 90 2.6 model safe_bulb
 prop LabSign         -32.616   -60.704  297.6   20.086 5.171 0.6      signColor none 8 0
@@ -100,7 +101,7 @@ prop LabAntennaMast   70    86  360     3 66 3        darkMetal none 20 1 model 
 prop LabAntennaBar1   70   100  360     24 1.5 1.5    darkMetal none 20 0 model pipe_pole
 prop LabAntennaBar2   70   110  360     16 1.5 1.5    darkMetal none 20 0 model pipe_pole
 prop LabAntennaLamp   70.13 121.65  360.05     5.184 7.377 5.186   lampRedBody lampRed 24 0 noshadow glow 60 1.5 model safe_bulb
-# 研究所の手前の門柱
+# 研究所の手前の門柱（立入禁止のテープを、この2本の間に張っている。下の place の CautionTape*）
 prop LabGatePostLeft  -47.2  -84.2  229.8     10 62.958 10      darkMetal none 8 1 model column
 prop LabGatePostRight_1  45.9  -83.2  226.2     9.303 61.587 10      darkMetal none 8 1 model column
 
@@ -229,3 +230,11 @@ place Ground                         0 -100 0 size 40 1 40
 place Player                         0 -99 -451.5
 
 place ForestGrass                    0 -100 -40 size 760 1 860
+
+# 研究所の前の立入禁止のテープ（CautionTape）。門柱 LabGatePost* の間に張っている。
+# Left・Right は結ぶ柱の中心（x・z）と結ぶ高さ（y）。size の幅は柱の太さ、高さは地面からの柱の高さ
+# （テープの端は、柱の中心から相手の柱の向きへ半径の分だけ出た表面に結ぶ。size がなければ細い管の柱として扱う）。
+# Torn はちぎれた方の結び目（左の門柱の表面。size の幅がテープの長さ、yaw が垂れる向き）。門柱を動かすときは結び目も一緒に動かす
+place CautionTapeLeft              -47.2 -74 229.8 size 10 47 1
+place CautionTapeRight              45.9 -73 226.2 size 9.3 47 1
+place CautionTapeTorn              -42.9 -70 227.3 yaw 120 size 26 1 1

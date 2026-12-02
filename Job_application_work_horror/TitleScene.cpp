@@ -21,16 +21,27 @@ int TitleScene::s_SelectedStage = 0;
 
 namespace
 {
-    // 小道の入口 → 街灯と水たまり → 草むらを何かが通る → 研究所の窓の明かりが消える、を繰り返している。
+    // 小道の入口 → 街灯と水たまり → 草むらを何かが通る → 研究所の前の立入禁止のテープ（窓の明かりが消える）、を繰り返している。
+    // どの場面も、中間の点（4つ目の値の組の後ろの Vector3）へふくらむベジェ曲線の道筋で、回り込むように進む。
     // 草むらの場面は、z = 40 を越えた所から始め、すぐに「見えない何か」が前を横切る（ForestEvents）。
-    // 研究所の場面は、z = 140 を越えたところで2階の窓の明かりが消える
+    // 研究所の場面は、z = 140 を越えたところで2階の窓の明かりが消える。最後は、雨と風ではためくテープへ回り込み、
+    // 懐中電灯の光でテープの影が地面に落ちるのを見下ろしてから、最初の場面へ戻る
     const std::vector<ForestBackdrop::Shot> TitleShots =
     {
-        { Vector3(2.0f, -99.0f, -300.0f), Vector3(6.0f, -99.0f, -252.0f), 0.10f, -0.05f, -0.06f, -0.10f, 13.0f },
-        { Vector3(-8.0f, -99.0f, -114.0f), Vector3(-4.0f, -99.0f, -98.0f), -0.38f, -0.55f, -0.10f, -0.14f, 12.0f },
-        { Vector3(0.0f, -99.0f, 40.5f), Vector3(0.0f, -99.0f, 48.0f), 0.06f, -0.04f, -0.34f, -0.40f, 11.0f },
-        { Vector3(0.0f, -99.0f, 126.0f), Vector3(0.0f, -99.0f, 150.0f), 0.0f, 0.0f, 0.02f, 0.07f, 13.0f },
+        { Vector3(2.0f, -99.0f, -300.0f), Vector3(6.0f, -99.0f, -252.0f), 0.10f, -0.05f, -0.06f, -0.10f, 13.0f,
+          Vector3(-9.0f, -99.0f, -278.0f), true },
+        { Vector3(-8.0f, -99.0f, -114.0f), Vector3(-4.0f, -99.0f, -98.0f), -0.38f, -0.55f, -0.10f, -0.14f, 12.0f,
+          Vector3(2.0f, -99.0f, -108.0f), true },
+        { Vector3(0.0f, -99.0f, 40.5f), Vector3(0.0f, -99.0f, 48.0f), 0.06f, -0.04f, -0.34f, -0.40f, 11.0f,
+          Vector3(-3.0f, -99.0f, 44.0f), true },
+        { Vector3(0.0f, -99.0f, 112.0f), Vector3(0.0f, -99.0f, 136.0f), 0.0f, 0.0f, 0.02f, 0.07f, 9.0f },
+        // テープは門柱の間（z = 226〜230）に張っているので、z = 140 の手前から歩き出して窓の明かりが消えるのを見せ、門柱の手前まで回り込む
+        { Vector3(-26.0f, -99.0f, 130.0f), Vector3(-2.0f, -99.0f, 204.0f), 0.45f, 0.06f, -0.20f, -0.36f, 15.0f,
+          Vector3(-30.0f, -99.0f, 178.0f), true, true },
     };
+
+    // 最後の場面の稲光を光らせる位置：テープの右の低い空。テープと柱の影が、画面の中の濡れた地面を左へ横切る
+    const Vector3 TitleLightningPosition(34.0f, -30.0f, 232.0f);
 
     // sin を使う決まった式で 0〜1 の値を作る係数
     constexpr float HashFrequency = 12.9898f;
@@ -77,6 +88,7 @@ void TitleScene::Init()
     m_TitleTime = 0.0f;
     m_Hud.Init();
     m_Backdrop.Init(TitleShots, true);
+    m_Backdrop.SetLightningPosition(TitleLightningPosition);
 }
 
 float TitleScene::GetNoise() const

@@ -338,6 +338,7 @@
     <ClCompile Include="ForestRainFigure.cpp" />
     <ClCompile Include="ForestBackdrop.cpp" />
     <ClCompile Include="IntroScene.cpp" />
+    <ClCompile Include="CautionTape.cpp" />
     <ClCompile Include="ForestRain.cpp" />
     <ClCompile Include="ForestRadio.cpp" />
     <ClCompile Include="Stage1Transmissions.cpp" />
@@ -512,6 +513,8 @@
     <ClInclude Include="ForestRainFigure.h" />
     <ClInclude Include="ForestBackdrop.h" />
     <ClInclude Include="IntroScene.h" />
+    <ClInclude Include="CautionTape.h" />
+    <ClInclude Include="ForestLightning.h" />
     <ClInclude Include="ForestRain.h" />
     <ClInclude Include="ForestRadio.h" />
     <ClInclude Include="Stage1Transmissions.h" />

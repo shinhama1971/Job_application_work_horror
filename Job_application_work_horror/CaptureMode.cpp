@@ -61,6 +61,9 @@ namespace
     bool g_BenchmarkFigures = false;
     // 撮影で、画面の文字と表示（目的・字幕・ゲージ・照準など）を隠すか（--no-hud）
     bool g_HideHud = false;
+    // --title：タイトル画面だけを1周ぶん撮り、動画に書き出して終わる（タイトル画面の課題・紹介動画用）
+    bool g_TitleOnly = false;
+    std::wstring g_TitleShotName;
     bool g_CaptureFailed = false;
     std::filesystem::path g_OutputDirectory;
     VideoWriter g_Video;
@@ -257,6 +260,7 @@ namespace Tools::CaptureMode
                 if (std::wstring(arguments[i]) == L"--vsync") g_BenchmarkVsync = g_Benchmark;
                 if (std::wstring(arguments[i]) == L"--figures") g_BenchmarkFigures = g_Benchmark;
                 if (std::wstring(arguments[i]) == L"--no-hud") g_HideHud = true;
+                if (std::wstring(arguments[i]) == L"--title") g_TitleOnly = true;
             }
         }
         LocalFree(arguments);
@@ -310,6 +314,9 @@ namespace Tools::CaptureMode
         // タイトル：この数のフレームで1枚撮り、この数のフレームで1面へ進む
         constexpr int TitleShotFrame = 20;
         constexpr int TitleExitFrame = 30;
+        // --title：タイトルの場面を一巡り（60秒）して最初へ戻るところまで撮るフレームの数（30fpsで約62秒）と、静止画を撮る間隔
+        constexpr int TitleOnlyFrames = 1860;
+        constexpr int TitleOnlyShotInterval = 75;
         // 最後の1枚を書き出す画面を描くために、終了を待つフレームの数
         constexpr int QuitDelayFrames = 3;
         // 機能の撮影（--capture-features）で、最初に場面を用意する時刻（秒）
@@ -379,6 +386,23 @@ namespace Tools::CaptureMode
         {
             game->GetCamera()->SetMouseLookEnabled(false);
             ++g_TitleFrames;
+            if (g_TitleOnly)
+            {
+                g_Recording = true;
+                if (g_TitleFrames % TitleOnlyShotInterval == 0)
+                {
+                    wchar_t name[32] = {};
+                    swprintf_s(name, L"title_%04d", g_TitleFrames);
+                    g_TitleShotName = name;
+                    g_PendingShot = g_TitleShotName.c_str();
+                }
+                if (g_TitleFrames == TitleOnlyFrames)
+                {
+                    g_Finished = true;
+                    g_QuitCountdown = QuitDelayFrames;
+                }
+                return;
+            }
             if (!g_Benchmark && g_TitleFrames == TitleShotFrame)
             {
                 g_Recording = true;

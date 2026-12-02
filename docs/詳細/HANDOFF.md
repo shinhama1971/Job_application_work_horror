@@ -1,5 +1,19 @@
 # 作業の引き継ぎ（2026年11月9日）
 
+## タイトル画面：はためく立入禁止のテープ・曲線のカメラ・稲光の影（12月2日、Claude Code）
+
+- 学内コンテスト「就職作品タイトル画面」（GY31 No.08、12月12日まで）に向けた作業。課題の処理のうち、足りなかった「物体の運動・衝突」「ばね・布」「曲線」をタイトル画面で見えるようにした。
+- `CautionTape.h/.cpp`（新規）：布の計算。`ForestScene::BuildWorld` が2本（両端を結んだ物・ちぎれた物）作る。置き場所は `forest_props.txt` の `place CautionTape*` と `prop CautionTapePost*`。
+- `tools/generate-caution-tape.ps1`（新規）→ `assets/texture/caution_tape.png`。
+- `ForestBackdrop`：場面の表に `Via`（ベジェ曲線）と `Lightning` を足し、最後の場面で稲光（3回）と懐中電灯の消灯をする。`TitleScene` の場面は5つ（60秒）。
+- `ForestLightning.h`（新規）：`ForestScene.cpp` の中の稲光のクラスを移した。
+- `CaptureMode`：`--title` で、タイトル画面だけを62秒撮って終わる（2.5秒ごとの静止画と動画）。
+- 確かめたこと：Release・Debug（x64）は警告0。`--title` の撮影で、テープの動き・稲光の影・ループを画像で確かめた。
+- まだ確かめていないこと：音つきの実機の見え方（自動撮影は音なし）。森の場面で歩いてテープを押しのける見え方（撮影の道順はテープを通らない）。
+- 追加（12月2日、作者の希望）：テープを門柱2本（`LabGatePost*`）の間に張り直した（`place CautionTapeLeft/Right` の `size` が柱の太さと高さ。`ForestScene.cpp` の `MakeTapePost`・`TapeKnotOnSurface`）。`prop CautionTapePost*` は外した。タイトルの最後の場面と稲光の位置を門柱の手前へ動かした。
+- 追加（同）：森の研究所の扉を1面の扉と同じモデルにした（`WallVisualModel.cpp` の表に `door` を足し、`forest_props.txt` の `LabDoor` を `model door` に）。`--forest` と `--title` の撮影で見た目を確かめた。Release・Debug は警告0。
+- 気づいたこと（未対応）：Unity の `GameModelCatalog.cs` は、prop のモデルの表を `Wall.cpp` から読んでいるが、表は `WallVisualModel.cpp` へ移っている（11月の分割）。Unity で prop のモデルが箱のまま表示されるかもしれない。
+
 ## 文書を短く見やすく整理した（12月1日、Claude Code）
 
 - 作者の希望「GitHub の README などが長すぎて見にくい」への対応。

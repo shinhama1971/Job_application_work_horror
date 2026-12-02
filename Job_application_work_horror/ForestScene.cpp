@@ -4,9 +4,11 @@
 // ============================================================================
 
 #include "ForestScene.h"
+#include "CautionTape.h"
 #include "ShadowFigureGeometry.h"
 #include "EventFeedback.h"
 #include "ForestGrass.h"
+#include "ForestLightning.h"
 #include "ForestLightningFigure.h"
 #include "ForestRain.h"
 #include "LabEntrance.h"
@@ -99,31 +101,71 @@ namespace
     constexpr float RadioNoiseToPresenceStatic = 0.45f;
     // 玄関から入るときの暗転は、場面を切り替える少し前（この割合の時間）に真っ暗にしている
     constexpr float EnterFadeCompleteRatio = 0.85f;
-}
 
-// 稲光の間だけ既存の点光源リストに光を足す。光源自体の形や影は描かない。
-class ForestLightning final : public Object
-{
-public:
-    void Init() override {}
-    void Update() override {}
-    void Draw(Camera*) override {}
-    void Uninit() override {}
+    // 研究所の前の立入禁止のテープ：size のない結び目の柱（細い管）の半径と、柱の上の端（テープを結ぶ高さより上へ出ている分）、
+    // 両端を結んだテープの長さの割合（たるみ）、ちぎれたテープの垂れ始めの向きの下がり具合、2本の風の揺らぎのずらし
+    constexpr float TapePostRadius = 0.9f;
+    constexpr float TapePostAboveKnot = 6.0f;
+    constexpr float TapeSpanSlack = 1.025f;
+    constexpr float TornTapeDroop = 0.6f;
+    constexpr float TornTapeWindPhase = 3.7f;
 
-    void SetStrength(float strength) { m_Strength = strength; }
-
-    void CollectPointLights(std::vector<ENVIRONMENT_POINT_LIGHT>& lights) const override
+    // テープを結ぶ柱1本分（足元の中心・半径・地面からの高さ）
+    struct TapePost
     {
-        if (m_Strength > 0.0f)
+        Vector3 Base;
+        float Radius;
+        float Height;
+    };
+
+    // 結び目の place 行から柱を決めている。size があれば、size の幅を柱の太さ、size の高さを地面からの柱の高さにする（門柱に結ぶとき）。
+    // なければ、結び目の少し上まで立つ細い管の柱
+    TapePost MakeTapePost(const PropPlacement& knot, float groundY)
+    {
+        const Vector3 base(knot.Position.x, groundY, knot.Position.z);
+        if (knot.HasSize)
         {
-            lights.push_back({ Vector4(m_Position.x, m_Position.y, m_Position.z, LightningRange),
-                Vector4(LightningColor.x, LightningColor.y, LightningColor.z, m_Strength) });
+            return { base, knot.Size.x * 0.5f, knot.Size.y };
         }
+        return { base, TapePostRadius, knot.Position.y - groundY + TapePostAboveKnot };
     }
 
-private:
-    float m_Strength = 0.0f;
-};
+    // テープの端を結ぶ点：柱の中心から、相手の柱の向き（水平）へ半径の分だけ出た表面。太い門柱でも、テープが柱の中から出ないようにしている
+    Vector3 TapeKnotOnSurface(const PropPlacement& knot, const TapePost& post, const Vector3& toward)
+    {
+        Vector3 direction(toward.x - knot.Position.x, 0.0f, toward.z - knot.Position.z);
+        direction.Normalize();
+        return knot.Position + direction * post.Radius;
+    }
+
+    // 配置ファイルの CautionTapeLeft・CautionTapeRight（両端を結ぶ柱）と CautionTapeTorn（ちぎれたテープの結び目。
+    // size の幅が長さ、yaw が垂れる向き）から、テープ2本を作り、両方の柱にぶつかるようにしている
+    void BuildCautionTapes(SceneLayoutBuilder& builder, const PropLayout& layout, float groundY)
+    {
+        const PropPlacement& left = PropLayoutFile::GetPlacement(layout, "CautionTapeLeft");
+        const PropPlacement& right = PropLayoutFile::GetPlacement(layout, "CautionTapeRight");
+        const PropPlacement& torn = PropLayoutFile::GetPlacement(layout, "CautionTapeTorn");
+        const TapePost leftPost = MakeTapePost(left, groundY);
+        const TapePost rightPost = MakeTapePost(right, groundY);
+        const auto addPosts = [&](CautionTape& tape)
+        {
+            tape.SetGroundHeight(groundY);
+            for (const TapePost* post : { &leftPost, &rightPost })
+            {
+                tape.AddPost(post->Base, post->Radius, post->Height);
+            }
+        };
+        CautionTape* span = builder.Create<CautionTape>("CautionTapeSpan");
+        addPosts(*span);
+        span->SetSpan(TapeKnotOnSurface(left, leftPost, right.Position),
+            TapeKnotOnSurface(right, rightPost, left.Position), TapeSpanSlack);
+        CautionTape* hanging = builder.Create<CautionTape>("CautionTapeTorn");
+        addPosts(*hanging);
+        hanging->SetWindPhase(TornTapeWindPhase);
+        hanging->SetHanging(torn.Position, torn.Size.x,
+            Vector3(std::sin(torn.Yaw), -TornTapeDroop, std::cos(torn.Yaw)));
+    }
+}
 
 bool ForestScene::IsRequestedByCommandLine()
 {
@@ -198,6 +240,8 @@ ForestScene::World ForestScene::BuildWorld(SceneLayoutBuilder& builder, const Pr
 
     // 木・岩・倒木・茂み・研究所・灯り（prop 行）
     world.Props = PropLayoutFile::Spawn(builder, layout);
+    // 研究所の前の立入禁止のテープ（雨と風ではためく布。タイトル画面の後ろの森にも出る）
+    BuildCautionTapes(builder, layout, world.GroundObject->GetPosition().y);
     // 木や岩を置いた後で草を作り、その足元と小道を避けて植える。
     world.Grass = builder.Create<ForestGrass>("ForestGrass");
     PropLayoutFile::ApplyPlacement(*world.Grass, PropLayoutFile::GetPlacement(layout, "ForestGrass"));
@@ -242,6 +286,7 @@ ForestScene::ForestScene()
     }
     m_Entrance->SetPosition(doorPosition - Vector3(0.0f, 0.0f, EntranceInFront));
     m_Lightning = builder.Create<ForestLightning>("ForestLightning");
+    m_Lightning->SetLight(LightningRange, LightningColor);
     // 上空の斜め手前から、正面と屋根の輪郭を一緒に照らす。
     m_Lightning->SetPosition(doorPosition + LightningOffset);
     m_LightningFigure = builder.Create<ForestLightningFigure>("ForestLightningFigure");

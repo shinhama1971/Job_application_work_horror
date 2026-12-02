@@ -44,6 +44,10 @@ namespace
     const VisualModelPart BinderPart{ "Binder", Color(0.10f, 0.12f, 0.17f, 1.0f), false };
     const VisualModelPart BoxPart{ "Box", Color(0.30f, 0.24f, 0.16f, 1.0f), false };
     const VisualModelPart PaperPart{ "Paper", Color(0.46f, 0.44f, 0.40f, 1.0f), false };
+    // 1面の扉と同じ形（door.fbx）：扉板は配置ファイルの色、鏡板と取っ手は Door.cpp と同じ色（足元の漏れ光の部位は使わない）
+    const VisualModelPart DoorWoodPart{ "Wood", Color(1.0f, 1.0f, 1.0f, 1.0f), true };
+    const VisualModelPart DoorPanelPart{ "Panel", Color(0.16f, 0.055f, 0.025f, 1.0f), false };
+    const VisualModelPart DoorHandlePart{ "Handle", Color(0.72f, 0.48f, 0.12f, 1.0f), false };
 
     const std::vector<VisualModel>& GetVisualModels()
     {
@@ -93,6 +97,9 @@ namespace
             { "door_indicator", "assets/model/props/wall_door_indicator.fbx", Vector3(10.0f, 5.0f, 1.0f), true,
                 { HousingPart, LensPart } },
             { "hanging_cord", "assets/model/props/wall_hanging_cord.fbx", Vector3(0.4f, 2.5f, 0.4f), false, { MainPart } },
+            // 開かない扉（見た目だけ）。1面の Door と同じモデルで、森の研究所の玄関に使っている
+            { "door", "assets/model/props/door.fbx", Vector3(30.0f, 50.0f, 4.0f), false,
+                { DoorWoodPart, DoorPanelPart, DoorHandlePart } },
             // 外の森（forest_props.txt）：枯れ木2種（標準の大きさは幹の当たり判定の箱。枝はその外へ広がる）、倒木（長い向きへ回す）、岩、枯れた茂み
             { "forest_tree_dead", "assets/model/props/forest_tree_dead.fbx", Vector3(8.0f, 130.0f, 8.0f), false, { MainPart } },
             { "forest_tree_fork", "assets/model/props/forest_tree_fork.fbx", Vector3(8.0f, 130.0f, 8.0f), false, { MainPart } },

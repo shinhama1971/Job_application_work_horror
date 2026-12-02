@@ -333,7 +333,10 @@
     <ClCompile Include="ForestRadio.cpp">
       <Filter>ソース ファイル\Scene\Forest</Filter>
     </ClCompile>
-    <ClCompile Include="ForestRain.cpp">
+    <ClCompile Include="CautionTape.cpp">
+      <Filter>ソース ファイルSceneorest</filter>
+    </clcompile>
+    <clcompile include="forestrain.cpp">
       <Filter>ソース ファイル\Scene\Forest</Filter>
     </ClCompile>
     <ClCompile Include="ForestScene.cpp">
@@ -824,7 +827,10 @@
     <ClInclude Include="ForestRadio.h">
       <Filter>ヘッダー ファイル\Scene\Forest</Filter>
     </ClInclude>
-    <ClInclude Include="ForestRain.h">
+    <ClInclude Include="CautionTape.h">
+      <Filter>ヘッダー ファイルSceneorest</filter>
+    </clinclude>
+    <clinclude include="forestrain.h">
       <Filter>ヘッダー ファイル\Scene\Forest</Filter>
     </ClInclude>
     <ClInclude Include="ForestScene.h">

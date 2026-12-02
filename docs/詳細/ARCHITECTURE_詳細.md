@@ -587,3 +587,12 @@ Debug構成では ImGui の Shader debug view で「Light tiles」を選ぶと�
 作り直すシェーダーは、`std::for_each(std::execution::par, …)` で CPU のコアに分けて同時にコンパイルします。1つ分の処理（`CompileShaderFile`）は共有の変数や画面に触らず、エラーの文は1つ分ずつの入れ物に入れ、全部終わってからまとめてビルドの出力と `shader-compile-errors.txt` に出します。
 
 C++ は、プロジェクトの中の `.cpp` を `/MP` で並べてコンパイルし、Release のリンク時の最適化は `/LTCG:INCREMENTAL`（`UseFastLinkTimeCodeGeneration`）にしています。
+
+## タイトル画面のテープ（CautionTape）と曲線のカメラ
+
+- `CautionTape`（Object）：布の点（`Particle`：今の位置・前の位置・重さの逆数）と拘束（`Constraint`）を持ち、`Update` で 1/120 秒の固定の刻みに分けて `Step`（力 → Verlet → 拘束 ×12 → 衝突）を進め、`RebuildMesh` で頂点バッファ（`VertexBuffer::Modify`）を書き換える。頂点はワールド座標のまま描くので、描画の行列は単位行列。`m_Position`・`m_Scale` には点を囲む箱を入れ、`GetConservativeCullingBounds`（視錐台・影の省略の判定）に使わせている。
+- 作るのは `ForestScene::BuildWorld`（森の場面とタイトルの後ろの森の両方）。プレイヤーの体は、`Update` のたびに `GetObj<Player>("Player")` で探して円柱として扱う。
+- 結ぶ柱は `ForestScene.cpp` の `MakeTapePost` が place 行から決める（`size` があれば太さと高さ。今は研究所の門柱 `LabGatePost*`）。テープの端は `TapeKnotOnSurface` で柱の表面（相手の柱の向き）に置き、同じ円柱を `CautionTape::AddPost` に渡して、テープが柱にめり込まないようにしている。
+- 森の研究所の扉は、`Door` クラスではなく、`Wall` の見た目のモデル `door`（`WallVisualModel.cpp`。1面の `Door` と同じ `door.fbx`）で描く。開かず、玄関の調べる点（`LabEntrance`）はそのまま。
+- `ForestBackdrop::Shot` に `Via`（2次のベジェ曲線の制御点）・`Curved`・`Lightning` を足した。`IntroScene` の場面の表は書き換えていない（足した値は既定で直線・稲光なし）。
+- 稲光の光 `ForestLightning` は `ForestScene.cpp` の中から `ForestLightning.h` へ移し、範囲と色を `SetLight` で渡すようにした（森の場面の見え方は同じ）。
