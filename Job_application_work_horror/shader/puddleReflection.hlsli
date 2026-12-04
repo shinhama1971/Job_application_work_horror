@@ -104,6 +104,15 @@ static const float ROOM_REFLECTION_FADE_END = 380.0f;
 // 反射の光線が床へ潜らないよう上へ向ける下限と、光線を出す位置を水面から上げる量
 static const float REFLECTION_MIN_UPWARD = 0.02f;
 static const float REFLECTION_ORIGIN_LIFT = 0.05f;
+// BVH のレイトレで、粗い面の光線をずらす：ゆがみのノイズの細かさ（床の 1 あたり）、2つ目のノイズの種、
+// 粗さ 1 のときにずらす大きさ（向きの長さ 1 に対して）、基準の向きを選び直す上向きの成分の上限
+static const float RT_ROUGH_GRAIN_SCALE = 0.9f;
+static const float RT_ROUGH_GRAIN_SEED = 17.0f;
+static const float RT_ROUGH_SPREAD = 0.30f;
+static const float RT_ROUGH_BASIS_LIMIT = 0.95f;
+// 照明の映り込みを縦に伸ばす：粗さ 1 のときの伸び方と、浅い角度で伸びすぎないための光線の上向きの成分の下限
+static const float GLOW_STRETCH_ROUGHNESS = 1.2f;
+static const float GLOW_STRETCH_MIN_UPWARD = 0.2f;
 // SSRが当たった所で、画面の色を混ぜる割合
 static const float SSR_SCENE_WEIGHT = 0.85f;
 // 水面に映る人影の暗さ（霧の色に掛ける）
@@ -129,10 +138,29 @@ float3 TraceRayReflection(float3 worldPosition, float3 worldNormal, float roughn
     float3 direction = reflect(normalize(worldPosition - GetMistEyePosition()), normalize(worldNormal));
     // 波の法線で光線が床へ潜らないよう、少しだけ上へ向けている
     direction = normalize(float3(direction.x, max(direction.y, REFLECTION_MIN_UPWARD), direction.z));
+    // BVH のレイトレは光線1本で物の形をくっきり当てるので、粗い面では光線の向きを場所ごとになめらかにゆがめ、
+    // 映った物の輪郭を、粗さに合わせて波打ったぼけにしている（ゆがみは床の位置で決め、フレームごとにちらつかないようにしている。
+    // 画素ごとの乱数にすると、隣の画素が別の物に当たって砂のようなざらつきになったため、なめらかなノイズにしている）
+    float3 traceDirection = direction;
+    [branch]
+    if (IsRayTracingAvailable())
+    {
+        const float2 grain = float2(
+            FastValueNoise(worldPosition.xz * RT_ROUGH_GRAIN_SCALE),
+            FastValueNoise(worldPosition.xz * RT_ROUGH_GRAIN_SCALE + RT_ROUGH_GRAIN_SEED)) * 2.0f - 1.0f;
+        const float3 tangent = normalize(cross(direction, abs(direction.y) < RT_ROUGH_BASIS_LIMIT ? float3(0.0f, 1.0f, 0.0f) : float3(1.0f, 0.0f, 0.0f)));
+        const float3 bitangent = cross(direction, tangent);
+        const float spread = roughness * roughness * RT_ROUGH_SPREAD;
+        traceDirection = normalize(direction + (tangent * grain.x + bitangent * grain.y) * spread);
+        traceDirection.y = max(traceDirection.y, REFLECTION_MIN_UPWARD);
+        traceDirection = normalize(traceDirection);
+    }
+    // 照明の映り込みを、見る向きに縦長に伸ばす倍率：粗い面ほど、浅い角度で見る（光線が寝ている）ほど長くする
+    const float glowStretch = 1.0f + roughness * GLOW_STRETCH_ROUGHNESS / max(direction.y, GLOW_STRETCH_MIN_UPWARD);
     float roomDistance;
-    // 画面の外の物は、部屋の形に当たった位置から、環境マップ（本物の景色）の色を読んでいる（rayReflection.hlsli）
-    float3 color = TraceRoomReflection(worldPosition + float3(0.0f, REFLECTION_ORIGIN_LIFT, 0.0f), direction,
-        roughness, roomDistance, nearVertical, true);
+    // 画面の外の物は、部屋の形（BVH が使えれば本物の三角形）に当たった位置から、環境マップ（本物の景色）の色を読んでいる（rayReflection.hlsli）
+    float3 color = TraceRoomReflection(worldPosition + float3(0.0f, REFLECTION_ORIGIN_LIFT, 0.0f), traceDirection,
+        roughness, roomDistance, nearVertical, true, glowStretch);
     // SSRの寄与は画素までの距離で薄め、薄くなりきった場所では光線をたどる計算も省く。
     // 60fpsに抑えて空いたGPUの時間で、SSRで本物の景色を映す範囲を、カメラから105〜155から160〜230へ広げている
     const float nearWeight = 1.0f - smoothstep(SsrFadeStartDistance, SsrFadeEndDistance, distanceFromCamera);

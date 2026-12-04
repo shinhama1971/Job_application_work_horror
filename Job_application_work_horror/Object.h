@@ -63,6 +63,23 @@ public:
 
 	// 画面の外でもレイ反射に映す物は、箱の位置・大きさ・色を返す。建物の壁と天井は部屋の形を使う。
 	virtual bool GetReflectionProxy(ReflectionProxy&) const { return false; }
+
+	// 反射のレイトレーシング（RayTracingScene の BVH）に入れる形と色。
+	// 頂点とインデックスは、Object が持っている配列を指す（毎フレーム集めるので、コピーしない）。
+	// インデックスの [0, PartSplit) を部位0、[PartSplit, IndexCount) を部位1 とし、部位ごとに色と光る色を持つ
+	// （壁の照明の枠と光るレンズ、扉の板と取っ手など）。色は頂点の色に掛ける。Albedo の w が 1 なら、建物の壁の模様を付ける
+	struct RayTracingInstance
+	{
+		DirectX::SimpleMath::Matrix World;
+		const std::vector<VERTEX_3D>* Vertices = nullptr;
+		const std::vector<unsigned int>* Indices = nullptr;
+		unsigned int PartSplit = 0;
+		unsigned int IndexCount = 0;
+		DirectX::SimpleMath::Color Albedo[2];
+		DirectX::SimpleMath::Color Emission[2];
+	};
+	// レイトレに入れる物は true を返して形と色を入れる。形（World・頂点の数）が変わると BVH を作り直す
+	virtual bool GetRayTracingInstance(RayTracingInstance&) const { return false; }
 	// 監視カメラなど、プレイヤー以外の視点で描くワールドに含めるかどうか。
 	virtual bool DrawsInAuxiliaryView() const { return true; }
 	// 描画の前にGPUで計算する物（水たまりの波）は、ここでCompute Shaderを実行している。

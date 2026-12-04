@@ -66,6 +66,10 @@ float3 GetMistEyePosition()
 
 float3 ApplyHorrorMist(float3 color, float3 worldPosition, float3 viewPosition, float3 surroundingLight)
 {
+#if !SIGNAL_LOST_FOG_ENABLED
+    // 【実験】霧を消しているときは、流れるもやを重ねない
+    return color;
+#endif
     const float3 eye = GetMistEyePosition();
     const float3 toPixel = worldPosition - eye;
     const float distance = length(toPixel);

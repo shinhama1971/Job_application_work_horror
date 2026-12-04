@@ -332,6 +332,31 @@ float4 main(in LIT_PS_IN input) : SV_Target
         color.rgb,
         reflectedScene,
         reflectionStrength);
+#if FLOOR_SHEEN_ENABLED
+    // 【実験】乾いた床のつや：水たまりのない床の本体にも、粗い反射で天井の照明をぼやけた光として映す。
+    // 水たまりと同じ反射（SSR＋部屋の形のレイ反射）を、荒さを上げて使っている。反射の方式がレイ反射のときだけ。
+    const float sheenPatch = smoothstep(FLOOR_SHEEN_PATCH_START, FLOOR_SHEEN_PATCH_END,
+        FastValueNoise(input.worldPos.xz * FLOOR_SHEEN_NOISE_SCALE + FLOOR_SHEEN_NOISE_SEED));
+    const float floorSheen = upwardMask * (1.0f - saturate(puddle * FOOTPRINT_PUDDLE_EXCLUDE)) *
+        lerp(FLOOR_SHEEN_PATCH_MIN, 1.0f, sheenPatch);
+    // 水面のフレネル（4乗）は正面でほぼ0になるため、つやは見る角度の2乗で、ゆるやかに強める
+    const float sheenGrazing = grazing * grazing;
+    const float sheenStrength = saturate(floorSheen *
+        lerp(FLOOR_SHEEN_FACE, FLOOR_SHEEN_GRAZING, sheenGrazing) * ReflectionStrength);
+    [branch]
+    if (waterLevel == WATER_LEVEL_DRY_FLOOR && reflectionMode == SIGNAL_LOST_REFLECTION_ROOM_RAY &&
+        sheenStrength > WATER_EPSILON)
+    {
+        const float3 sheenNormal = normalize(lerp(float3(0.0f, 1.0f, 0.0f), detailWorldNormal, FLOOR_SHEEN_NORMAL_DETAIL));
+        // よく湿った所（sheenPatch が大きい所）ほど荒さを下げ、光のにじみを少しはっきりさせる
+        const float sheenRoughness = saturate(FLOOR_SHEEN_ROUGHNESS - (sheenPatch - 0.5f) * FLOOR_SHEEN_ROUGHNESS_NOISE);
+        float sheenFigure;
+        float sheenNearVertical;
+        const float3 sheenReflection = TraceRayReflection(input.worldPos, sheenNormal, sheenRoughness,
+            distanceFromCamera, sheenFigure, sheenNearVertical);
+        color.rgb = lerp(color.rgb, sheenReflection, sheenStrength);
+    }
+#endif
     // 真上から見ると反射は弱い（フレネル）ため、人影が映る所は床の色ごと沈め、水面の黒い人の形として見えるようにしている
     color.rgb *= 1.0f - puddleFigure * saturate(puddle * FIGURE_PUDDLE_GAIN) * FIGURE_PUDDLE_DARKEN;
     // 1面のループ廊下に押し寄せる水は、映った景色ごと赤黒くしている（西棟の水は赤さ0なので、元のまま）

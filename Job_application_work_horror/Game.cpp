@@ -6,6 +6,7 @@
 #include "Game.h"
 #include "AmbientOcclusion.h"
 #include "DDGIVolume.h"
+#include "RayTracingScene.h"
 #include "FigureVolumes.h"
 #include "GpuTimer.h"
 #include "LightShafts.h"
@@ -128,6 +129,8 @@ namespace Core
         m_Instance->m_AmbientOcclusion->Init(static_cast<int>(Application::GetWidth()), static_cast<int>(Application::GetHeight()));
         m_Instance->m_GlobalIllumination = std::make_unique<Effect::DDGIVolume>();
         m_Instance->m_GlobalIllumination->Init(static_cast<int>(Application::GetWidth()), static_cast<int>(Application::GetHeight()));
+        m_Instance->m_RayTracing = std::make_unique<Effect::RayTracingScene>();
+        m_Instance->m_RayTracing->Init();
         m_Instance->m_ScreenSpaceReflection->Init(Application::GetWidth(), Application::GetHeight());
         m_Instance->m_TiledLighting->Init();
         if (!m_Instance->m_ShadowMap->Init() || !m_Instance->m_PointShadowMap->Init() ||
@@ -304,6 +307,7 @@ namespace Core
         m_Instance->m_PointShadowMap->Uninit();
         m_Instance->m_AmbientOcclusion->Uninit();
         m_Instance->m_GlobalIllumination->Uninit();
+        m_Instance->m_RayTracing->Uninit();
         m_Instance->m_ScreenSpaceReflection->Uninit();
 
         m_Instance->m_Sound.Uninit();

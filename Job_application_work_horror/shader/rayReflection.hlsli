@@ -16,6 +16,8 @@
 
 // ノイズの関数（FastValueNoise・FastHash21）。読み込む側の順番に頼らず、この部品だけでも読めるようにしている
 #include "fastNoise.hlsli"
+// 反射のレイトレーシング（BVH をたどって、光線を本物の三角形に当てる）
+#include "rayTracingBvh.hlsli"
 
 // SSRの前のフレームの画面（t4。縮小画像の段を持つ）と、深度プリパスの深度（t8）（ScreenSpaceReflection）
 Texture2D g_SsrScene : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_SSR_SCENE_TEXTURE_SLOT));
@@ -436,14 +438,42 @@ float GetRoomReflectionDetail(float3 hitPosition, float3 hitNormal)
 // 遠い照明が霧の中で強く光りすぎないようにする。
 #define ROOM_REFLECTION_GLOW_FOG_FADE 0.6f
 
+// 床の映り込みで、照明の光を縦（見る向き）に伸ばす向きの下限：光線がほぼ真横へ出ても、計算が壊れないように
+#define ROOM_REFLECTION_GLOW_SIDE_EPSILON 1.0e-4f
+
+// glowStretch は照明の映り込みを伸ばす倍率（1 = 丸いまま）。濡れた床の照明は、見る向きに縦長の光の帯として映る
+// （面の細かい凹凸が、見る向きの前後に光を散らすため）。光線と光源のずれのうち、光線を含む縦の面の中の分を、この倍率で縮めて測る
 float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
-    out float hitDistance, out float nearVertical, bool useEnvironment = false)
+    out float hitDistance, out float nearVertical, bool useEnvironment = false, float glowStretch = 1.0f)
 {
     float3 hitNormal = float3(0.0f, -1.0f, 0.0f);
     float3 albedo = RoomReflectionCeilingAlbedo;
-    hitDistance = OcclusionBoxCount > 0 || ReflectionParams.z > ROOM_REFLECTION_FLAG_THRESHOLD
-        ? IntersectRoom(origin, direction, hitNormal, albedo)
-        : RoomReflectionMaxDistance;
+    float3 hitEmission = 0.0f;
+    // BVH のレイトレ（rayTracingBvh.hlsli）が使えれば、光線を場面の本物の三角形（壁・天井の照明・扉・棚）に当てている。
+    // 当たらなかった光線（BVH に入っていない天井や遠く）と、BVH がないときは、これまでの部屋の形と小物の箱に当てている
+    bool rayTracedSurface = false;
+    bool rayTracedWeathering = false;
+    hitDistance = RoomReflectionMaxDistance;
+    [branch]
+    if (IsRayTracingAvailable())
+    {
+        uint hitTriangle;
+        float traceDistance;
+        if (TraceRtClosest(origin, direction, RoomReflectionMaxDistance, traceDistance, hitTriangle))
+        {
+            const RtSurfaceHit surfaceHit = GetRtSurfaceHit(hitTriangle, traceDistance, direction);
+            hitDistance = surfaceHit.Distance;
+            hitNormal = surfaceHit.Normal;
+            albedo = surfaceHit.Albedo;
+            hitEmission = surfaceHit.Emission;
+            rayTracedWeathering = surfaceHit.Weathering;
+            rayTracedSurface = true;
+        }
+    }
+    if (!rayTracedSurface && (OcclusionBoxCount > 0 || ReflectionParams.z > ROOM_REFLECTION_FLAG_THRESHOLD))
+    {
+        hitDistance = IntersectRoom(origin, direction, hitNormal, albedo);
+    }
     const bool hit = hitDistance < RoomReflectionMaxDistance;
     const float3 hitPosition = origin + direction * hitDistance;
     // 近くの壁や扉の下側は水面でも輪郭が読めるようにする。壁の上部と遠い壁は天井の反射へなじませる。
@@ -451,9 +481,10 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
     const float relativeHeight = (hitPosition.y - OcclusionFloorY) / roomHeight;
     nearVertical = (1.0f - abs(hitNormal.y)) * (1.0f - smoothstep(ROOM_REFLECTION_NEAR_WALL_START, ROOM_REFLECTION_NEAR_WALL_END, hitDistance)) *
         (1.0f - smoothstep(ROOM_REFLECTION_WALL_HEIGHT_FADE_START, ROOM_REFLECTION_WALL_HEIGHT_FADE_END, relativeHeight));
-    // 建物の壁・天井・床に当たったときだけ、コンクリートや天井板の模様を付けている（小物の箱は小物の色のまま）
-    const bool roomSurface = all(albedo == RoomReflectionWallAlbedo) ||
-        all(albedo == RoomReflectionCeilingAlbedo) || all(albedo == RoomReflectionFloorAlbedo);
+    // 建物の壁・天井・床に当たったときだけ、コンクリートや天井板の模様を付けている（小物の箱は小物の色のまま）。
+    // BVH で当たったときは、建物の壁の印（壁の古さを描く面）が付いた三角形だけに付けている
+    const bool roomSurface = rayTracedSurface ? rayTracedWeathering : (all(albedo == RoomReflectionWallAlbedo) ||
+        all(albedo == RoomReflectionCeilingAlbedo) || all(albedo == RoomReflectionFloorAlbedo));
     if (hit && roomSurface)
     {
         albedo *= GetRoomReflectionDetail(hitPosition, hitNormal);
@@ -471,6 +502,11 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
     const float glowRadius = ROOM_REFLECTION_LIGHT_RADIUS * (1.0f + roughness * ROOM_REFLECTION_LIGHT_ROUGHNESS_SPREAD);
     // 器具の光を調べる、光線からの距離の上限（にじみの裾がほぼ0になる所）の二乗
     const float glowReach2 = (glowRadius * ROOM_REFLECTION_LIGHT_REACH_MULTIPLIER) * (glowRadius * ROOM_REFLECTION_LIGHT_REACH_MULTIPLIER);
+    // 照明の光を縦に伸ばす：光線に直角で水平な向き（横）のずれはそのまま、光線を含む縦の面の中のずれは glowStretch で縮めて測る
+    const float3 glowSideRaw = cross(direction, float3(0.0f, 1.0f, 0.0f));
+    const float glowSideLength = length(glowSideRaw);
+    const float3 glowSide = glowSideLength > ROOM_REFLECTION_GLOW_SIDE_EPSILON ? glowSideRaw / glowSideLength : float3(1.0f, 0.0f, 0.0f);
+    const float glowInverseStretch2 = 1.0f / max(glowStretch * glowStretch, 1.0f);
     [loop]
     for (uint i = 0; i < PointLightCount; ++i)
     {
@@ -478,7 +514,10 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
         // 光線からも当たった面からも遠い光源は、二乗の距離だけで先に飛ばしている（照明の多い1面で、重い計算を減らすため）
         const float3 toLight = pointLight.PositionRange.xyz - origin;
         const float along = dot(toLight, direction);
-        const float miss2 = dot(toLight, toLight) - along * along;
+        const float roundMiss2 = max(dot(toLight, toLight) - along * along, 0.0f);
+        const float sideMiss = dot(toLight, glowSide);
+        const float sideMiss2 = min(sideMiss * sideMiss, roundMiss2);
+        const float miss2 = sideMiss2 + (roundMiss2 - sideMiss2) * glowInverseStretch2;
         const bool nearRay = along > 0.0f && along < hitDistance + ROOM_REFLECTION_LIGHT_HIT_MARGIN && miss2 < glowReach2;
         const float3 offset = pointLight.PositionRange.xyz - hitPosition;
         const float lightDistance2 = dot(offset, offset);
@@ -535,7 +574,8 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
                     saturate(dot(hitNormal, -direction)) * nearVertical * ROOM_REFLECTION_FLASHLIGHT_BOUNCE_WEIGHT;
             }
         }
-        color = albedo * lighting;
+        // BVH で当たった照明のパネルや光る看板は、自分の光る色で光る（形のまま映る）
+        color = albedo * lighting + hitEmission;
     }
     // 距離の霧を入れた、部屋の形と今の照明から求めた反射。
     const float3 fogColor = GetHorrorFogColor(Light.Ambient.rgb, LoopDepth);

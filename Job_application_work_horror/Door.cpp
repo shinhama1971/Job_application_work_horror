@@ -583,6 +583,26 @@ bool Door::GetReflectionProxy(ReflectionProxy& proxy) const
     return true;
 }
 
+// 反射のレイトレーシング（BVH）に、扉板（部位0）と取っ手（部位1）を今の開き具合のまま入れている。
+// 色は頂点の色（木と真鍮）。漏れ光の板は入れない（光の筋は点光源のにじみで映る）。開いている途中は形が変わるので、BVH を作り直す
+bool Door::GetRayTracingInstance(RayTracingInstance& instance) const
+{
+    if (m_Indices.empty() || m_DoorIndexCount == 0)
+    {
+        return false;
+    }
+    instance.World = GetDoorWorldMatrix();
+    instance.Vertices = &m_Vertices;
+    instance.Indices = &m_Indices;
+    instance.PartSplit = static_cast<unsigned int>(m_HandleIndexStart);
+    instance.IndexCount = static_cast<unsigned int>(m_DoorIndexCount);
+    instance.Albedo[0] = Color(WoodDiffuse.x, WoodDiffuse.y, WoodDiffuse.z, 0.0f);
+    instance.Albedo[1] = instance.Albedo[0];
+    instance.Emission[0] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+    instance.Emission[1] = instance.Emission[0];
+    return true;
+}
+
 // 頂点データを解放している
 void Door::Uninit()
 {

@@ -38,4 +38,8 @@ namespace Tools::TechDemo
     // デバッグ画面からの切り替え（-1 で既定に戻す）。発表で方式どうしを見比べるため
     void SetShadowModeOverride(int mode);
     void SetReflectionMethodOverride(int method);
+    // 反射のレイトレーシング（BVH。RayTracingScene）を使うか。撮影の --raytracing off が一番強く、次にデバッグ画面、既定は使う。
+    // 使わないときは、これまでの部屋の形と小物の箱に光線を当てる反射になる（前後を見比べるため）
+    bool UseRayTracedReflections();
+    void SetRayTracingOverride(int enabled);
 }

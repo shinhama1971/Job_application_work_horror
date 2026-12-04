@@ -126,6 +126,8 @@ public:
     bool ContributesToReflection() const override { return true; }
     // 床に置いた棚・ロッカー・柱などの小物だけ、レイ反射で水面に映す箱を返している（建物の壁・天井・床板・鏡・半透明の物は除く）
     bool GetReflectionProxy(ReflectionProxy& proxy) const override;
+    // 反射のレイトレーシング（BVH）に、見た目の形をそのまま入れている
+    bool GetRayTracingInstance(RayTracingInstance& instance) const override;
     void Uninit() override;
 
     // プレイヤー（半径radiusの円）が箱にめり込んでいたら、外へ押し出している

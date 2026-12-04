@@ -42,6 +42,11 @@ namespace
     unsigned int g_ShadowDrawn = 0;
     unsigned int g_ShadowCulled = 0;
     unsigned int g_ReflectionDrawn = 0;
+    // 反射のレイトレーシングの BVH：三角形の数・ノードの数・最後に作るのにかかった時間・作り直した回数
+    unsigned int g_RtTriangles = 0;
+    unsigned int g_RtNodes = 0;
+    float g_RtBuildMilliseconds = 0.0f;
+    unsigned int g_RtBuildCount = 0;
 #if defined(ENABLE_IMGUI)
     // 初期化済みか、画面を開いているか、調整中にゲームを止めるか
     bool g_Initialized = false;
@@ -79,6 +84,8 @@ namespace
     float g_GIIntensity = 1.0f;
     int g_ShadowModeChoice = static_cast<int>(Tools::TechDemo::DefaultShadowMode);
     int g_ReflectionChoice = static_cast<int>(Tools::TechDemo::DefaultReflectionMethod);
+    // レイ反射の光線を、BVH の本物の三角形に当てるか（外すと、部屋の形と小物の箱に当てる前の方式）
+    bool g_RayTracingChoice = true;
     // DDGI の強さのスライダーの上限（強めにして、間接光がどこに効いているかを見せる）
     constexpr float MaxGIIntensitySlider = 3.0f;
     // トーンマッピングの曲線のグラフ：大きさ、横軸（HDRの明るさ）の一番右、線を引く点の数と太さ
@@ -215,6 +222,7 @@ void Debug::UI::ApplyTuning(Effect::PostProcess& postProcess)
     // 「技術の比較」で選んだ影と反射の方式
     Tools::TechDemo::SetShadowModeOverride(g_ShadowModeChoice);
     Tools::TechDemo::SetReflectionMethodOverride(g_ReflectionChoice);
+    Tools::TechDemo::SetRayTracingOverride(g_RayTracingChoice ? 1 : 0);
 
     if (!g_OverridePostProcess)
     {
@@ -722,6 +730,13 @@ namespace
             "なぜ：景色を2回描く平面反射は重いので、床のシェーダーの中で反射の光線を飛ばしている。SSR は画面に映っている物しか"
             "映せず、キューブマップは映る位置がずれる。レイ反射は、画面の外へ出た光線を部屋の形と小物の箱に当て、"
             "真上の電球や画面の外の扉も水面に映す。");
+        ImGui::Checkbox("BVH のレイトレーシングで映す", &g_RayTracingChoice);
+        ImGui::Text("三角形 %u  ノード %u  作り直し %u 回（最後 %.1f ミリ秒・別のスレッド）",
+            g_RtTriangles, g_RtNodes, g_RtBuildCount, g_RtBuildMilliseconds);
+        ImGui::TextWrapped(
+            "BVH：場面の壁・照明・扉の三角形を、箱の入れ子（BVH）に分けておき、反射の光線を本物の三角形に当てている"
+            "（DirectX 12 の DXR が GPU の回路でやることを、DirectX 11 のシェーダーで書いた）。照明のパネルや棚の形がそのまま映り、"
+            "外すと前の方式（部屋の形と箱）に戻る。");
         ImGui::Separator();
     }
 
@@ -905,4 +920,16 @@ void Debug::UI::SetCullingStats(
     g_ShadowDrawn = shadowDrawn;
     g_ShadowCulled = shadowCulled;
     g_ReflectionDrawn = reflectionDrawn;
+}
+
+void Debug::UI::SetRayTracingStats(
+    unsigned int triangles,
+    unsigned int nodes,
+    float buildMilliseconds,
+    unsigned int buildCount)
+{
+    g_RtTriangles = triangles;
+    g_RtNodes = nodes;
+    g_RtBuildMilliseconds = buildMilliseconds;
+    g_RtBuildCount = buildCount;
 }

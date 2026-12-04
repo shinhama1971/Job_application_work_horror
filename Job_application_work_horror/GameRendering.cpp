@@ -7,6 +7,7 @@
 #include "AmbientOcclusion.h"
 #include "CubeMapGeometry.h"
 #include "DDGIVolume.h"
+#include "RayTracingScene.h"
 #include "FigureVolumes.h"
 #include "GpuTimer.h"
 #include "Ground.h"
@@ -164,6 +165,13 @@ namespace Core
         Renderer::SetWaterCausticsView(reflectionView);
         Renderer::SetReflectionMode(static_cast<int>(reflectionMethod), reflectionProjection);
         game.SubmitReflectionProps();
+        // 反射のレイトレーシング：形が変わっていれば別のスレッドで BVH を作り直し、今の色と一緒に t20〜t22 へ設定している。
+        // 反射を使わない方式（なし・キューブマップ・SSR）や、技術の比較で切ったときは外す（シェーダーは部屋の形の反射に戻る）
+        game.m_RayTracing->Update(game.m_ObjectManager.GetAllObjects(),
+            Tools::TechDemo::UseRayTracedReflections() &&
+            reflectionMethod == Tools::TechDemo::ReflectionMethod::RoomRay);
+        Debug::UI::SetRayTracingStats(game.m_RayTracing->GetTriangleCount(), game.m_RayTracing->GetNodeCount(),
+            game.m_RayTracing->GetLastBuildMilliseconds(), game.m_RayTracing->GetBuildCount());
 
         game.RunGpuSimulations(context);
         game.CollectFramePointLights();

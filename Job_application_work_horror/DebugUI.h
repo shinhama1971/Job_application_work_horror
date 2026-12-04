@@ -52,5 +52,11 @@ namespace Debug
             unsigned int shadowDrawn,
             unsigned int shadowCulled,
             unsigned int reflectionDrawn);
+        // 反射のレイトレーシングの BVH の大きさと、最後に作り直すのにかかった時間を受け取っている（デバッグ画面に表示するため）
+        static void SetRayTracingStats(
+            unsigned int triangles,
+            unsigned int nodes,
+            float buildMilliseconds,
+            unsigned int buildCount);
     };
 }

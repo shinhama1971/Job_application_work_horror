@@ -11,6 +11,7 @@
 // ============================================================================
 #ifndef HORROR_GRADE_INCLUDED
 #define HORROR_GRADE_INCLUDED
+#include "renderingConfig.hlsli"
 
 // 2面の周回が一番深いとき、とても暗い所をさらに沈める割合
 static const float LOOP_DEPTH_EXTRA_BLACK_CRUSH = 0.12f;
@@ -103,6 +104,10 @@ float3 GetHorrorFogColor(float3 ambient, float loopDepth)
 // 距離の霧の濃さ（0〜1）：110〜390の間で濃くなる。周回が深いほど、近くから始まり、濃くなっている
 float GetHorrorDistanceFog(float distanceFromCamera, float loopDepth)
 {
+#if !SIGNAL_LOST_FOG_ENABLED
+    // 【実験】霧を消しているときは、距離の霧を付けない
+    return 0.0f;
+#endif
     const float depth = saturate(loopDepth);
     return smoothstep(DISTANCE_FOG_START - depth * DISTANCE_FOG_LOOP_START_SHIFT, DISTANCE_FOG_FULL - depth * DISTANCE_FOG_LOOP_FULL_SHIFT, distanceFromCamera) *
         (DISTANCE_FOG_BASE_STRENGTH + depth * DISTANCE_FOG_LOOP_STRENGTH_GAIN);
@@ -111,6 +116,10 @@ float GetHorrorDistanceFog(float distanceFromCamera, float loopDepth)
 // 床の近くの霧の濃さに掛ける倍率（周回が深いほど、足元に霧が溜まる）
 float GetHorrorHeightFogScale(float loopDepth)
 {
+#if !SIGNAL_LOST_FOG_ENABLED
+    // 【実験】霧を消しているときは、床の近くの霧の濃さに 0 を掛けて消す
+    return 0.0f;
+#endif
     return 1.0f + saturate(loopDepth) * HEIGHT_FOG_LOOP_STRENGTH_GAIN;
 }
 

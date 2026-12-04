@@ -282,6 +282,9 @@
     <ClCompile Include="DDGIVolume.cpp">
       <Filter>ソース ファイル\Rendering\Effects</Filter>
     </ClCompile>
+    <ClCompile Include="RayTracingScene.cpp">
+      <Filter>ソース ファイル\Rendering\Effects</Filter>
+    </ClCompile>
     <ClCompile Include="LightShafts.cpp">
       <Filter>ソース ファイル\Rendering\Effects</Filter>
     </ClCompile>
@@ -752,6 +755,9 @@
     <ClInclude Include="DDGIVolume.h">
       <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
     </ClInclude>
+    <ClInclude Include="RayTracingScene.h">
+      <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
+    </ClInclude>
     <ClInclude Include="GIUpdateSettings.h">
       <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
     </ClInclude>
@@ -1203,6 +1209,9 @@
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>
     <ClInclude Include="shader\rayReflection.hlsli">
+      <Filter>リソース ファイル\Shader\Include</Filter>
+    </ClInclude>
+    <ClInclude Include="shader\rayTracingBvh.hlsli">
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>
     <ClInclude Include="shader\rockSurface.hlsli">

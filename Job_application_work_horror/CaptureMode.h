@@ -73,6 +73,8 @@ namespace Tools::CaptureMode
     std::optional<Effect::ToneMapMode> GetToneMapOverride();
     // --ddgi off で DDGI の間接光を止める（間接光の前後を撮影と計測で比べるため）。指定がなければ true。
     bool UsesGlobalIllumination();
+    // --raytracing off で反射のレイトレーシング（BVH）を止める（部屋の形の反射との前後を撮影と計測で比べるため）。指定がなければ true。
+    bool UsesRayTracing();
     int GetGIUpdateFramesOverride();
     // --capture-features は固定条件で4周目のドアと見えない影を撮る。通常プレイには影響しない。
 

@@ -112,6 +112,14 @@
 #define SIGNAL_LOST_SSR_PREVIOUS_DEPTH_TEXTURE_SLOT 17
 #define SIGNAL_LOST_SCREEN_INDIRECT_LIGHT_TEXTURE_SLOT 18
 #define SIGNAL_LOST_POINT_LIGHT_WALL_MASKS_SLOT 19
+// 反射のレイトレーシング（RayTracingScene と rayTracingBvh.hlsli）：BVH のノード・三角形・材質（物ごとの色と光る色）
+#define SIGNAL_LOST_RT_NODES_SLOT 20
+#define SIGNAL_LOST_RT_TRIANGLES_SLOT 21
+#define SIGNAL_LOST_RT_SURFACES_SLOT 22
+// BVH に入れる三角形の上限（これより多い場面では、超えた分を入れない）
+#define SIGNAL_LOST_RT_MAX_TRIANGLES 600000
+// 【実験】霧（距離の霧・床の近くの霧・流れるもや）を使うか。0 にすると霧をすべて消す（反射の映り込みを霧なしで見るため）
+#define SIGNAL_LOST_FOG_ENABLED 0
 #define SIGNAL_LOST_SHADOW_COMPARISON_SAMPLER_SLOT 1
 #define SIGNAL_LOST_FIGURE_VOLUME_SAMPLER_SLOT 2
 

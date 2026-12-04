@@ -50,6 +50,7 @@ namespace Effect
     class FigureVolumes;
     class AmbientOcclusion;
     class DDGIVolume;
+    class RayTracingScene;
     class LightShafts;
     class ScreenSpaceReflection;
     class TiledLighting;
@@ -89,6 +90,8 @@ namespace Core
         std::unique_ptr<Effect::AmbientOcclusion> m_AmbientOcclusion;
         // DDGI：壁や床で跳ね返った間接光（プローブの格子と、画面の間接光の画像）
         std::unique_ptr<Effect::DDGIVolume> m_GlobalIllumination;
+        // 反射のレイトレーシング：場面の三角形の BVH（t20〜t22。床・水たまり・鏡の反射の光線を本物の形に当てる）
+        std::unique_ptr<Effect::RayTracingScene> m_RayTracing;
         std::unique_ptr<Effect::LightShafts> m_LightShafts;
         unsigned int m_EnvironmentQualityFrame = 0;
         std::unique_ptr<Effect::ScreenSpaceReflection> m_ScreenSpaceReflection;

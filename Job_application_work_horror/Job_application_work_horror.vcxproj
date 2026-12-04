@@ -280,6 +280,7 @@
     <ClCompile Include="ShadowMap.cpp" />
     <ClCompile Include="AmbientOcclusion.cpp" />
     <ClCompile Include="DDGIVolume.cpp" />
+    <ClCompile Include="RayTracingScene.cpp" />
     <ClCompile Include="LightShafts.cpp" />
     <ClCompile Include="PointShadowMap.cpp" />
     <ClCompile Include="Sound.cpp" />
@@ -456,6 +457,7 @@
     <ClInclude Include="ShadowMap.h" />
     <ClInclude Include="AmbientOcclusion.h" />
     <ClInclude Include="DDGIVolume.h" />
+    <ClInclude Include="RayTracingScene.h" />
     <ClInclude Include="GIUpdateSettings.h" />
     <ClInclude Include="PointShadowMap.h" />
     <ClInclude Include="Sound.h" />
@@ -554,6 +556,7 @@
     <ClInclude Include="shader\pointShadow.hlsli" />
     <ClInclude Include="shader\figureShadow.hlsli" />
     <ClInclude Include="shader\rayReflection.hlsli" />
+    <ClInclude Include="shader\rayTracingBvh.hlsli" />
     <ClInclude Include="shader\viewModel.hlsli" />
     <ClInclude Include="shader\figureVolume.hlsli" />
     <ClInclude Include="shader\screenAmbientOcclusion.hlsli" />

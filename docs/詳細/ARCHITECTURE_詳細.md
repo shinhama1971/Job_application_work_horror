@@ -596,3 +596,15 @@ C++ は、プロジェクトの中の `.cpp` を `/MP` で並べてコンパイ�
 - 森の研究所の扉は、`Door` クラスではなく、`Wall` の見た目のモデル `door`（`WallVisualModel.cpp`。1面の `Door` と同じ `door.fbx`）で描く。開かず、玄関の調べる点（`LabEntrance`）はそのまま。
 - `ForestBackdrop::Shot` に `Via`（2次のベジェ曲線の制御点）・`Curved`・`Lightning` を足した。`IntroScene` の場面の表は書き換えていない（足した値は既定で直線・稲光なし）。
 - 稲光の光 `ForestLightning` は `ForestScene.cpp` の中から `ForestLightning.h` へ移し、範囲と色を `SetLight` で渡すようにした（森の場面の見え方は同じ）。
+
+## 反射のレイトレーシング（RayTracingScene と rayTracingBvh.hlsli。raytracing ブランチの実験）
+
+- `Object::GetRayTracingInstance` で、物が自分の頂点・インデックス・ワールド行列・部位ごとの色と光る色を返す（`Wall`・`CeilingLight`・`Door` が実装）。インデックスの `[0, PartSplit)` が部位0、`[PartSplit, IndexCount)` が部位1。
+- `Effect::RayTracingScene::Update`（`Game::Draw` の `SubmitReflectionProps` の直後）：
+  1. 別のスレッドの構築が終わっていれば、ノードと三角形を IMMUTABLE の StructuredBuffer にして入れ替える。
+  2. 物ごとにワールド行列を比べ、30フレーム止まっている物だけを入れる。行列・頂点の数などから形の値（FNV-1a）を作り、今の BVH と違えば `std::async` で作り直す。物ごとのワールド座標の三角形は `ObjectState` に `shared_ptr` で覚え、別のスレッドへはそれを渡すだけにしている。
+  3. 材質のバッファ（物ごとに 部位2つ × 色・光る色）を毎フレーム `WRITE_DISCARD` で書く。
+  4. t20（ノード）・t21（三角形）・t22（材質）をピクセルシェーダーへ設定する。使わないとき（反射の方式がレイ反射でない・`--raytracing off`・デバッグ画面で外した）は null を設定する。
+- ノード（32バイト）：`BoundsMin, LeftOrFirst, BoundsMax, Count`。Count が0なら内側のノードで、右の子は左の子の次。三角形（48バイト）：`V0, Surface, Edge1, PackedColor, Edge2`。
+- シェーダー：`IsRayTracingAvailable`（t20 の数が0なら使わない）→ `TraceRtClosest`（スタック32段、近い子から先、1本で256ノードまで）→ `GetRtSurfaceHit`。`TraceRoomReflection` は、BVH に当たればその面を照らし（点光源・懐中電灯・光る色）、当たらなければ前の部屋の形に当てる。環境マップの視差の補正も、当たった位置をそのまま使う。
+- `TraceRoomReflection` に `glowStretch` を足し、照明のにじみを、光線を含む縦の面の中だけ縮めて測って縦長にしている（`TraceRayReflection` が粗さと光線の上向きの成分から決める）。

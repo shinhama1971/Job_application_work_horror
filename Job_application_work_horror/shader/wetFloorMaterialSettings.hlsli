@@ -165,4 +165,24 @@
 #define PUDDLE_SHALLOW_MASK_GAIN 1.6f
 #define PUDDLE_SHALLOW_ROUGHNESS_WEIGHT 0.35f
 
+// 【実験】乾いた床のつや（湿った床・ワックスがけの床）。水たまりの外の床にも、天井の照明をぼやけた光として映す。
+// 1 で使う、0 で使わない（使わないときは前と同じ絵になる）
+#define FLOOR_SHEEN_ENABLED 1
+// つやのむら：大きなノイズで、よく湿った所と乾いた所を分ける
+#define FLOOR_SHEEN_NOISE_SCALE 0.06f
+#define FLOOR_SHEEN_NOISE_SEED 71.0f
+#define FLOOR_SHEEN_PATCH_START 0.30f
+#define FLOOR_SHEEN_PATCH_END 0.75f
+// むらの乾いた所でも、少しだけつやを残す
+#define FLOOR_SHEEN_PATCH_MIN 0.35f
+// 荒さ（0=鏡、1=ぼやけた反射）。水たまり（0.18〜）より粗くし、照明が形ではなく光のにじみとして映るようにする
+#define FLOOR_SHEEN_ROUGHNESS 0.62f
+// よく湿った所ほど荒さを下げる幅
+#define FLOOR_SHEEN_ROUGHNESS_NOISE 0.20f
+// 映り込みの強さ：真上から見たときと、浅い角度で見たときに映る割合
+#define FLOOR_SHEEN_FACE 0.06f
+#define FLOOR_SHEEN_GRAZING 0.42f
+// 床の凹凸を、反射の向きにどれだけ混ぜるか（少し混ぜて、光のにじみをざらつかせる）
+#define FLOOR_SHEEN_NORMAL_DETAIL 0.25f
+
 #endif

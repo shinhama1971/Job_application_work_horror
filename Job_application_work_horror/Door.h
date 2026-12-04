@@ -72,6 +72,8 @@ public:
     bool UsesCameraCulling() const override { return true; }
     bool ContributesToReflection() const override { return true; }
     bool GetReflectionProxy(ReflectionProxy& proxy) const override;
+    // 反射のレイトレーシング（BVH）に、扉板と取っ手を今の開き具合のまま入れている
+    bool GetRayTracingInstance(RayTracingInstance& instance) const override;
     void Uninit() override;
 
     // 閉じている間だけ調べる対象になっている

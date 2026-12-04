@@ -67,6 +67,8 @@ private:
     float ComputeEmergencyBrightness() const;
     float ApplyFaultDropout(float targetBrightness) const;
     float ApplyEventFlicker(float targetBrightness, float deltaTime);
+    // 発光パネルの今の光る色（描画と、反射のレイトレーシングで同じ色にするため）
+    DirectX::SimpleMath::Color ComputePanelEmission() const;
 
 public:
     // 通路の標準の器具の大きさ（モデルはこの大きさを1にした空間で作っている。配置ファイルに size が無い行もこの大きさ）
@@ -77,6 +79,8 @@ public:
     void Draw(Camera* camera) override;
     bool UsesCameraCulling() const override { return true; }
     bool ContributesToReflection() const override { return true; }
+    // 反射のレイトレーシング（BVH）に、器具の本体と発光パネルを入れている（パネルは今の明るさで光る）
+    bool GetRayTracingInstance(RayTracingInstance& instance) const override;
     void Uninit() override;
 
     // 今の明るさ（0〜1程度）を返している
