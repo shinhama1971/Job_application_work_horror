@@ -108,13 +108,21 @@ static const float REFLECTION_ORIGIN_LIFT = 0.05f;
 // 粗さ 1 のときにずらす大きさ（向きの長さ 1 に対して）、基準の向きを選び直す上向きの成分の上限
 static const float RT_ROUGH_GRAIN_SCALE = 0.9f;
 static const float RT_ROUGH_GRAIN_SEED = 17.0f;
-static const float RT_ROUGH_SPREAD = 0.30f;
+// 2段目のノイズの細かさと混ぜる割合、ノイズの座標を回す行列（約37度。格子の四角が床の継ぎ目と揃わないように）
+static const float RT_ROUGH_GRAIN_FINE_SCALE = 2.3f;
+static const float RT_ROUGH_GRAIN_FINE_WEIGHT = 0.5f;
+static const float2x2 RT_ROUGH_GRAIN_ROTATION = float2x2(0.80f, -0.60f, 0.60f, 0.80f);
+// ゆがめる大きさ。大きいと映った物が細かく割れて見えるので、ぼけは照明のにじみと環境マップのぼけに任せ、小さくしている
+static const float RT_ROUGH_SPREAD = 0.0f;
 static const float RT_ROUGH_BASIS_LIMIT = 0.95f;
 // 照明の映り込みを縦に伸ばす：粗さ 1 のときの伸び方と、浅い角度で伸びすぎないための光線の上向きの成分の下限
 static const float GLOW_STRETCH_ROUGHNESS = 1.2f;
 static const float GLOW_STRETCH_MIN_UPWARD = 0.2f;
 // SSRが当たった所で、画面の色を混ぜる割合
 static const float SSR_SCENE_WEIGHT = 0.85f;
+// BVH のレイトレが使えるときの SSR の割合。映り込みはレイトレを主にし、SSR は BVH に入っていない物
+// （動いている扉・人・小さな物）を薄く補うだけにしている（SSR が主だと、画面の外の物が映らず、画面の端で反射が切れるため）
+static const float SSR_SCENE_WEIGHT_RAY_TRACED = 0.3f;
 // 水面に映る人影の暗さ（霧の色に掛ける）
 static const float FIGURE_REFLECTION_SHADE = 0.12f;
 
@@ -145,9 +153,14 @@ float3 TraceRayReflection(float3 worldPosition, float3 worldNormal, float roughn
     [branch]
     if (IsRayTracingAvailable())
     {
-        const float2 grain = float2(
-            FastValueNoise(worldPosition.xz * RT_ROUGH_GRAIN_SCALE),
-            FastValueNoise(worldPosition.xz * RT_ROUGH_GRAIN_SCALE + RT_ROUGH_GRAIN_SEED)) * 2.0f - 1.0f;
+        // ノイズの格子は床の向き（x・z）に沿った四角なので、そのまま使うと映り込みが四角いモザイクに割れて見えた。
+        // 座標を斜めに回し、細かさの違う2段を重ねて、格子の向きが見えないようにしている
+        const float2 grainPosition = mul(worldPosition.xz, RT_ROUGH_GRAIN_ROTATION) * RT_ROUGH_GRAIN_SCALE;
+        const float2 fineGrainPosition = mul(worldPosition.xz, transpose(RT_ROUGH_GRAIN_ROTATION)) * RT_ROUGH_GRAIN_FINE_SCALE;
+        const float2 grain = (float2(
+            FastValueNoise(grainPosition) + FastValueNoise(fineGrainPosition + RT_ROUGH_GRAIN_SEED) * RT_ROUGH_GRAIN_FINE_WEIGHT,
+            FastValueNoise(grainPosition + RT_ROUGH_GRAIN_SEED) + FastValueNoise(fineGrainPosition) * RT_ROUGH_GRAIN_FINE_WEIGHT) /
+            (1.0f + RT_ROUGH_GRAIN_FINE_WEIGHT)) * 2.0f - 1.0f;
         const float3 tangent = normalize(cross(direction, abs(direction.y) < RT_ROUGH_BASIS_LIMIT ? float3(0.0f, 1.0f, 0.0f) : float3(1.0f, 0.0f, 0.0f)));
         const float3 bitangent = cross(direction, tangent);
         const float spread = roughness * roughness * RT_ROUGH_SPREAD;
@@ -176,7 +189,8 @@ float3 TraceRayReflection(float3 worldPosition, float3 worldNormal, float roughn
         const float4 screen = TraceScreenSpaceReflection(worldPosition, worldNormal, SsrStepCount, SsrStepGrowth,
             1.0f / WATER_SSR_DISTANCE_PER_MIP, WATER_SSR_BASE_BLUR + roughness, WATER_SSR_MIN_HIT_HEIGHT);
         // 画面に見えている物は、部屋の形で近づけた色より本物なので、SSRが当たった所はその色を主にしている
-        color = lerp(color, screen.rgb, screen.w * nearWeight * SSR_SCENE_WEIGHT);
+        const float ssrWeight = IsRayTracingAvailable() ? SSR_SCENE_WEIGHT_RAY_TRACED : SSR_SCENE_WEIGHT;
+        color = lerp(color, screen.rgb, screen.w * nearWeight * ssrWeight);
         // SSRが水面より上に立つ物（ポンプ・机・扉など）に当たったときは、箱で映す小物と同じく「近くの縦の面」として扱い、
         // 見下ろす角度でも輪郭が読める強さで映している（これがないと、見下ろしたときの映り込みは約7%しか混ざらない）
         nearVertical = max(nearVertical, screen.w * nearWeight);

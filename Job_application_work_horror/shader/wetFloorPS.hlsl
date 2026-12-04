@@ -337,15 +337,17 @@ float4 main(in LIT_PS_IN input) : SV_Target
     // 水たまりと同じ反射（SSR＋部屋の形のレイ反射）を、荒さを上げて使っている。反射の方式がレイ反射のときだけ。
     const float sheenPatch = smoothstep(FLOOR_SHEEN_PATCH_START, FLOOR_SHEEN_PATCH_END,
         FastValueNoise(input.worldPos.xz * FLOOR_SHEEN_NOISE_SCALE + FLOOR_SHEEN_NOISE_SEED));
-    const float floorSheen = upwardMask * (1.0f - saturate(puddle * FOOTPRINT_PUDDLE_EXCLUDE)) *
+    // 水たまりの反射と入れ替わるように、水の濃さに合わせてなめらかに弱めている（急に消すと、岸の周りに反射のない輪ができる）
+    const float floorSheen = upwardMask * (1.0f - saturate(puddle)) *
         lerp(FLOOR_SHEEN_PATCH_MIN, 1.0f, sheenPatch);
     // 水面のフレネル（4乗）は正面でほぼ0になるため、つやは見る角度の2乗で、ゆるやかに強める
     const float sheenGrazing = grazing * grazing;
     const float sheenStrength = saturate(floorSheen *
         lerp(FLOOR_SHEEN_FACE, FLOOR_SHEEN_GRAZING, sheenGrazing) * ReflectionStrength);
     [branch]
-    if (waterLevel == WATER_LEVEL_DRY_FLOOR && reflectionMode == SIGNAL_LOST_REFLECTION_ROOM_RAY &&
-        sheenStrength > WATER_EPSILON)
+    // 床の本体だけでなく、水たまりを覆うメッシュ（水面の画素）でも付けている。メッシュは水たまりより一回り大きく、
+    // 床の本体だけにすると、メッシュの縁と水の岸の間（水のない所）だけ反射が抜けて、丸い輪に見えていた
+    if (reflectionMode == SIGNAL_LOST_REFLECTION_ROOM_RAY && sheenStrength > WATER_EPSILON)
     {
         const float3 sheenNormal = normalize(lerp(float3(0.0f, 1.0f, 0.0f), detailWorldNormal, FLOOR_SHEEN_NORMAL_DETAIL));
         // よく湿った所（sheenPatch が大きい所）ほど荒さを下げ、光のにじみを少しはっきりさせる

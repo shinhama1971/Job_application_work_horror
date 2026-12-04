@@ -259,6 +259,9 @@ float4 TraceScreenSpaceReflection(float3 worldPosition, float3 worldNormal, int 
 // 部屋を囲う壁がある場所ではキューブマップを弱く混ぜ、室内の反射が外の色に寄りすぎないようにする。
 static const float ROOM_ENVIRONMENT_WEIGHT_ENCLOSED = 0.28f;
 static const float ROOM_ENVIRONMENT_WEIGHT_OPEN = 0.62f;
+// BVH のレイトレで本物の三角形に当たった光線に、キューブマップを混ぜる割合。
+// 当たった面の色と照明は光線から正しく求まっているので混ぜない（混ぜると、撮った位置のずれで映り込みがぼやけて二重になる）
+static const float ROOM_ENVIRONMENT_WEIGHT_RAY_TRACED = 0.0f;
 
 static const float3 RoomReflectionWallAlbedo = float3(0.20f, 0.20f, 0.18f);
 static const float3 RoomReflectionCeilingAlbedo = float3(0.13f, 0.13f, 0.12f);
@@ -604,7 +607,9 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
         const float3 environment = g_RayEnvironmentProbe.SampleLevel(g_SamplerState,
             float3(probeDirection.x, probeDirection.y, -probeDirection.z), mipLevel).rgb;
         // 面が順番に更新されても映り込みの輪郭が跳ねないよう、室内では部屋の形と今の照明を主体にする。
-        const float environmentWeight = OcclusionBoxCount > 0 ? ROOM_ENVIRONMENT_WEIGHT_ENCLOSED : ROOM_ENVIRONMENT_WEIGHT_OPEN;
+        // BVH に当たった光線はレイトレの色を主にし、当たらなかった光線（BVH にない天井や遠く）だけキューブマップで補っている
+        const float environmentWeight = rayTracedSurface ? ROOM_ENVIRONMENT_WEIGHT_RAY_TRACED
+            : (OcclusionBoxCount > 0 ? ROOM_ENVIRONMENT_WEIGHT_ENCLOSED : ROOM_ENVIRONMENT_WEIGHT_OPEN);
         return lerp(roomColor, environment + glow * ROOM_ENVIRONMENT_GLOW_WEIGHT, environmentWeight);
     }
 
