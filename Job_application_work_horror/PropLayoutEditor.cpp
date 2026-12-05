@@ -165,7 +165,7 @@ void PropLayoutEditor::RestoreHighlight(PropLayoutFile::SpawnedProps& props)
     m_Highlighted.clear();
 }
 
-#if defined(ENABLE_IMGUI)
+#if defined(ENABLE_IMGUI) && defined(ENABLE_LAYOUT_EDITOR)
 
 PropLayoutEditor::Action PropLayoutEditor::Draw(
     SceneLayoutBuilder& builder, PropLayoutFile::SpawnedProps& props, const Camera& camera)

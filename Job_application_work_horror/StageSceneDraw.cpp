@@ -111,11 +111,11 @@ void StageScene::Draw(Camera* camera)
     DrawPauseMenu();
 }
 
-// Debug版だけ：デバッグ画面（F1）の配置エディタで小物を選んで動かし、Save で配置のファイルへ書き戻している。
+// Debug版だけ（ENABLE_LAYOUT_EDITOR。配布する Release の exe ではファイルを書き換えないよう外している）：デバッグ画面（F1）の配置エディタで小物を選んで動かし、Save で配置のファイルへ書き戻している。
 // 書き戻したら読み直して、ファイルの行番号を新しくしている。
 void StageScene::DrawLayoutEditor(Camera* camera)
 {
-#if defined(ENABLE_IMGUI)
+#if defined(ENABLE_IMGUI) && defined(ENABLE_LAYOUT_EDITOR)
     Core::Game* game = Core::Game::GetInstance();
     if (camera != nullptr)
     {

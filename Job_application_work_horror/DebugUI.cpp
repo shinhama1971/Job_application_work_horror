@@ -22,7 +22,8 @@
 #include <algorithm>
 #include <filesystem>
 
-// ENABLE_IMGUIはDebug構成でだけ定義している。Releaseでは下の関数はほとんど何もしない
+// ENABLE_IMGUIはDebugとReleaseの両方で定義している（配布する exe でも F1 で技術の比較・性能の表示を開けるように）。
+// 定義を外してビルドすると、下の関数はほとんど何もしない。配置エディタだけは ENABLE_LAYOUT_EDITOR（Debugだけ）で分けている
 #if defined(ENABLE_IMGUI)
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -36,7 +37,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
 
 namespace
 {
-    // カリングの結果（本描画・影・反射それぞれで描いた数と省いた数）。Releaseでも受け取るだけ受け取っている
+    // カリングの結果（本描画・影・反射それぞれで描いた数と省いた数）。ImGuiを外したビルドでも受け取るだけ受け取っている
     unsigned int g_MainDrawn = 0;
     unsigned int g_MainCulled = 0;
     unsigned int g_ShadowDrawn = 0;
@@ -872,7 +873,7 @@ bool Debug::UI::ShouldPauseGameplay()
 #endif
 }
 
-// タイルの深度の範囲で光源を絞るかを返している（Releaseは常に絞る）
+// タイルの深度の範囲で光源を絞るかを返している（ImGuiを外したビルドは常に絞る）
 bool Debug::UI::IsGlobalIlluminationEnabled()
 {
 #if defined(ENABLE_IMGUI)

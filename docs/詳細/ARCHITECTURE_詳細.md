@@ -193,6 +193,8 @@ DDGI と半解像度の光の筋は Game が単一所有し、型の定義は Ga
   「この名前の物はこう置き直す」という関数（`PropLayoutFile::PlacementBindings`）を `StageObjects` / `Stage2Objects` に覚えておき、
   読み直したときに `ReapplyPlacements` で呼び直します。プレイヤーの位置と spot から選んだ場所は、遊んでいる途中の状態なので置き直しません。
   `PropLayoutFile::FileChangeWatcher` が0.5秒ごとにファイルの更新時刻を調べ、Unity などで書き出されたら自動で読み直します（Debug構成）。1面で未保存の編集がある間は自動読み直しを保留し、F5 や Reload で明示的に読み直せます。
+- デバッグ画面（F1、`Debug::UI`）は Release と Debug の両方で `ENABLE_IMGUI` を定義してビルドし、配布する exe でも開けます。
+  配置のファイルを書き換える配置エディタだけは、Debug にだけ定義する `ENABLE_LAYOUT_EDITOR` で分けています。
 - Debug構成のデバッグ画面（F1）には `PropLayoutEditor` を出しています。クリックした位置から伸ばした光線と小物の箱の
   当たり判定（スラブ法）で選び、ImGuiで値を変えるとすぐWallへ当てはめます。`PropLayoutFile::Save` は書き戻す前に
   ファイルが編集開始時と同じ内容かを確認し、値の変わった行だけを書き換えます（複製した小物は元の行の後ろへ足し、消した小物の行は消します）。
@@ -456,7 +458,7 @@ Debug構成では ImGui の Shader debug view で「Light tiles」を選ぶと�
 
 ### デバッグ画面の「技術の比較（発表用）」
 
-講評会の「DDGI や ACES を、デバッグの状態で調整できるように」「なぜ入れたかを伝えられるように」への対応。`DebugUI.cpp` の `DrawTechniqueComparison` が、デバッグ画面（Debug 版の F1）の一番上に出す。
+講評会の「DDGI や ACES を、デバッグの状態で調整できるように」「なぜ入れたかを伝えられるように」への対応。`DebugUI.cpp` の `DrawTechniqueComparison` が、デバッグ画面（Release・Debug の F1）の一番上に出す。
 
 - DDGI：使う・使わない（`Debug::UI::IsGlobalIlluminationEnabled`）と、間接光の強さ（`GetGlobalIlluminationIntensity`。`GameRendering.cpp` が `DDGIVolume::SetIndirectIntensity` へ渡し、`DDGIParameters` の空いていた余白 `IndirectIntensity` で `ddgiApplyCS.hlsl` が間接光に掛ける）。
 - トーンマッピング：ACES・Reinhard・以前の曲線・なし（`PostProcess::SetToneMapMode`）と自動露出。`toneMapPS.hlsl` と同じ式で、灰色の明るさの曲線を ImGui の線で描く。
