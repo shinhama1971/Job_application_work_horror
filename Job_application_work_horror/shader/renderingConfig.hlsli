@@ -116,6 +116,13 @@
 #define SIGNAL_LOST_RT_NODES_SLOT 20
 #define SIGNAL_LOST_RT_TRIANGLES_SLOT 21
 #define SIGNAL_LOST_RT_SURFACES_SLOT 22
+// 2段目（動いている物）：物の形ごとの BLAS のノード・三角形（物の座標）、物の置き方（ワールドから物の座標への行列）、物の箱の木（TLAS）
+#define SIGNAL_LOST_RT_BLAS_NODES_SLOT 23
+#define SIGNAL_LOST_RT_BLAS_TRIANGLES_SLOT 24
+#define SIGNAL_LOST_RT_INSTANCES_SLOT 25
+#define SIGNAL_LOST_RT_TLAS_NODES_SLOT 26
+// RayTracingScene が設定する SRV の数（t20〜t26）
+#define SIGNAL_LOST_RT_VIEW_COUNT 7
 // BVH に入れる三角形の上限（これより多い場面では、超えた分を入れない）
 #define SIGNAL_LOST_RT_MAX_TRIANGLES 600000
 // 反射の中の影：反射の光線が当たった面から光源へ、BVH で影の光線を飛ばすか（1 = 飛ばす）

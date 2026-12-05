@@ -479,11 +479,10 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
     [branch]
     if (IsRayTracingAvailable())
     {
-        uint hitTriangle;
-        float traceDistance;
-        if (TraceRtClosest(origin, direction, RoomReflectionMaxDistance, traceDistance, hitTriangle))
+        RtHit sceneHit;
+        if (TraceRtScene(origin, direction, RoomReflectionMaxDistance, sceneHit))
         {
-            const RtSurfaceHit surfaceHit = GetRtSurfaceHit(hitTriangle, traceDistance, direction);
+            const RtSurfaceHit surfaceHit = GetRtSceneSurfaceHit(sceneHit, direction);
             hitDistance = surfaceHit.Distance;
             hitNormal = surfaceHit.Normal;
             albedo = surfaceHit.Albedo;
@@ -579,7 +578,7 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
                     lightDistance > ROOM_REFLECTION_SHADOW_LIGHT_MARGIN)
                 {
                     ++shadowRays;
-                    if (TraceRtAny(shadowOrigin, toLightDirection, lightDistance - ROOM_REFLECTION_SHADOW_LIGHT_MARGIN))
+                    if (TraceRtSceneAny(shadowOrigin, toLightDirection, lightDistance - ROOM_REFLECTION_SHADOW_LIGHT_MARGIN))
                     {
                         lightContribution *= 1.0f - ROOM_REFLECTION_SHADOW_STRENGTH;
                     }
@@ -612,7 +611,7 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
             [branch]
             if (castsShadows && eyeDistance > ROOM_REFLECTION_SHADOW_EYE_MARGIN &&
                 dot(flashlightContribution, ROOM_REFLECTION_SHADOW_LUMINANCE) > ROOM_REFLECTION_SHADOW_MIN_LUMINANCE &&
-                TraceRtAny(shadowOrigin, toEye, eyeDistance - ROOM_REFLECTION_SHADOW_EYE_MARGIN))
+                TraceRtSceneAny(shadowOrigin, toEye, eyeDistance - ROOM_REFLECTION_SHADOW_EYE_MARGIN))
             {
                 flashlightContribution *= 1.0f - ROOM_REFLECTION_SHADOW_STRENGTH;
             }

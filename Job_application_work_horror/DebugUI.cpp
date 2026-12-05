@@ -42,11 +42,12 @@ namespace
     unsigned int g_ShadowDrawn = 0;
     unsigned int g_ShadowCulled = 0;
     unsigned int g_ReflectionDrawn = 0;
-    // 反射のレイトレーシングの BVH：三角形の数・ノードの数・最後に作るのにかかった時間・作り直した回数
+    // 反射のレイトレーシングの BVH：三角形の数・ノードの数・最後に作るのにかかった時間・作り直した回数・2段目の動いている物の数
     unsigned int g_RtTriangles = 0;
     unsigned int g_RtNodes = 0;
     float g_RtBuildMilliseconds = 0.0f;
     unsigned int g_RtBuildCount = 0;
+    unsigned int g_RtDynamicInstances = 0;
 #if defined(ENABLE_IMGUI)
     // 初期化済みか、画面を開いているか、調整中にゲームを止めるか
     bool g_Initialized = false;
@@ -733,6 +734,7 @@ namespace
         ImGui::Checkbox("BVH のレイトレーシングで映す", &g_RayTracingChoice);
         ImGui::Text("三角形 %u  ノード %u  作り直し %u 回（最後 %.1f ミリ秒・別のスレッド）",
             g_RtTriangles, g_RtNodes, g_RtBuildCount, g_RtBuildMilliseconds);
+        ImGui::Text("動いている物（2段目の TLAS）%u 個", g_RtDynamicInstances);
         ImGui::TextWrapped(
             "BVH：場面の壁・照明・扉の三角形を、箱の入れ子（BVH）に分けておき、反射の光線を本物の三角形に当てている"
             "（DirectX 12 の DXR が GPU の回路でやることを、DirectX 11 のシェーダーで書いた）。照明のパネルや棚の形がそのまま映り、"
@@ -926,10 +928,12 @@ void Debug::UI::SetRayTracingStats(
     unsigned int triangles,
     unsigned int nodes,
     float buildMilliseconds,
-    unsigned int buildCount)
+    unsigned int buildCount,
+    unsigned int dynamicInstances)
 {
     g_RtTriangles = triangles;
     g_RtNodes = nodes;
     g_RtBuildMilliseconds = buildMilliseconds;
     g_RtBuildCount = buildCount;
+    g_RtDynamicInstances = dynamicInstances;
 }

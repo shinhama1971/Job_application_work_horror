@@ -57,6 +57,7 @@ namespace Debug
             unsigned int triangles,
             unsigned int nodes,
             float buildMilliseconds,
-            unsigned int buildCount);
+            unsigned int buildCount,
+            unsigned int dynamicInstances);
     };
 }
