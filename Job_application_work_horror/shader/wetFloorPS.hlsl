@@ -37,6 +37,8 @@ cbuffer WetFloorBuffer : register(SIGNAL_LOST_CBUFFER_REGISTER(SIGNAL_LOST_WET_F
     // Leaks は xy = 中心のx・z、z = 半径。
     float4 LeakInfo;
     float4 Leaks[LEAK_COUNT];
+    // x = 湿った床のつやの強さ（0〜1。Ground::SetFloorSheen。森の地面は0）
+    float4 SurfaceInfo;
 }
 
 // 水たまりのメッシュの細かさ（Ground::WaterLevel と同じ値）。メッシュ1つの中では一定なので、分岐は画素ごとにばらつかない
@@ -338,7 +340,7 @@ float4 main(in LIT_PS_IN input) : SV_Target
     const float sheenPatch = smoothstep(FLOOR_SHEEN_PATCH_START, FLOOR_SHEEN_PATCH_END,
         FastValueNoise(input.worldPos.xz * FLOOR_SHEEN_NOISE_SCALE + FLOOR_SHEEN_NOISE_SEED));
     // 水たまりの反射と入れ替わるように、水の濃さに合わせてなめらかに弱めている（急に消すと、岸の周りに反射のない輪ができる）
-    const float floorSheen = upwardMask * (1.0f - saturate(puddle)) *
+    const float floorSheen = SurfaceInfo.x * upwardMask * (1.0f - saturate(puddle)) *
         lerp(FLOOR_SHEEN_PATCH_MIN, 1.0f, sheenPatch);
     // 水面のフレネル（4乗）は正面でほぼ0になるため、つやは見る角度の2乗で、ゆるやかに強める
     const float sheenGrazing = grazing * grazing;

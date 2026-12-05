@@ -41,6 +41,8 @@ class Ground :public Object
 		// 天井の雨漏りの真下の水たまり。x = 数、y = 反射の簡略化、z = 主な浸水範囲の赤さ、w = 右の通路の水の赤さ。1つにつき xy = 中心のx・z、z = 半径
 		DirectX::SimpleMath::Vector4 LeakInfo;
 		DirectX::SimpleMath::Vector4 Leaks[WaterEffectSystem::MaxLeakCount];
+		// x = 湿った床のつや（レイトレの粗い反射）の強さ（0〜1）。yzw は使っていない
+		DirectX::SimpleMath::Vector4 SurfaceInfo;
 	};
 	
 	// 頂点データ（50x50マスの格子）
@@ -80,6 +82,8 @@ class Ground :public Object
 	// 雨の強さ（0 = 降っていない。外の森）と、まだ落としていない雨粒の数（1フレームに足せる数を超えた分は次へ持ち越す）
 	float m_RainIntensity = 0.0f;
 	float m_PendingRainDrops = 0.0f;
+	// 湿った床のつやの強さ（0〜1）。建物の床は1、森の土と落ち葉の地面は0（土がぬめって光らないように）
+	float m_FloorSheen = 1.0f;
 	unsigned int m_RainSeed = 1u;
 	// 雨粒を、カメラのまわりの水たまりへ波のおもりとして落としている
 	void AddRainRipples(float deltaTime);
@@ -184,6 +188,8 @@ public:
 	}
 	// 雨の強さ（0〜1）。0より大きいと、カメラのまわりの水たまりに雨粒の輪が広がる（外の森。ForestRain と同じ雨）
 	void SetRainIntensity(float intensity) { m_RainIntensity = intensity; }
+	// 湿った床のつや（水たまりの外の床にも映る、レイトレの粗い反射）の強さ（0〜1）。森の地面は0にしている
+	void SetFloorSheen(float strength) { m_FloorSheen = strength; }
 	// 波を計算する範囲を作り直している（resolution = マス目の数、worldSize = 範囲の一辺）。
 	// 外の森は広く、普段の範囲（一辺192 ≒ 8メートル）では少し離れた水たまりに雨の輪が出ないため、広げている
 	void SetRippleArea(int resolution, float worldSize)

@@ -391,6 +391,7 @@ void Ground::Draw(Camera* cam)
 	// 比較用の描画設定で「床全体で計算」を選んでいるときは、前の方式（床の全部の画素で水たまりを計算し、メッシュは描かない）にしている
 	const bool drawsPuddleMeshes = puddleMeshMode != Tools::TechDemo::PuddleMeshMode::FullFloor;
 	wetFloor.WaterSurfaceLevel = static_cast<float>(drawsPuddleMeshes ? WaterLevel::DryFloor : WaterLevel::Near);
+	wetFloor.SurfaceInfo = DirectX::SimpleMath::Vector4(m_FloorSheen, 0.0f, 0.0f, 0.0f);
 	devicecontext->UpdateSubresource(
 		m_WetFloorBuffer.Get(), 0, nullptr, &wetFloor, 0, 0);
 	// ピクセルシェーダーのb10へ設定している
