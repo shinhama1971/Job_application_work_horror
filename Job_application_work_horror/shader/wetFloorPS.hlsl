@@ -337,6 +337,9 @@ float4 main(in LIT_PS_IN input) : SV_Target
         color.rgb,
         reflectedScene,
         reflectionStrength);
+    // 床のつやが足した明るさと、つやの強さ（霧を掛けた後に、霧で消えた分を一部戻すのに使う）
+    float3 sheenGlow = 0.0f;
+    float appliedSheen = 0.0f;
 #if FLOOR_SHEEN_ENABLED
     // 【実験】乾いた床のつや：水たまりのない床の本体にも、粗い反射で天井の照明をぼやけた光として映す。
     // 水たまりと同じ反射（SSR＋部屋の形のレイ反射）を、荒さを上げて使っている。反射の方式がレイ反射のときだけ。
@@ -361,7 +364,10 @@ float4 main(in LIT_PS_IN input) : SV_Target
         float sheenNearVertical;
         const float3 sheenReflection = TraceRayReflection(input.worldPos, sheenNormal, sheenRoughness,
             distanceFromCamera, sheenFigure, sheenNearVertical);
+        const float3 beforeSheen = color.rgb;
         color.rgb = lerp(color.rgb, sheenReflection, sheenStrength);
+        sheenGlow = max(color.rgb - beforeSheen, 0.0f);
+        appliedSheen = sheenStrength;
     }
 #endif
     // 真上から見ると反射は弱い（フレネル）ため、人影が映る所は床の色ごと沈め、水面の黒い人の形として見えるようにしている
@@ -386,11 +392,16 @@ float4 main(in LIT_PS_IN input) : SV_Target
     // 遠くは灰色のもやではなく、闇に溶けていく
     const float3 fogColor = GetHorrorFogColor(Light.Ambient.rgb, LoopDepth);
     color.rgb = lerp(color.rgb, fogColor, fogFactor);
+#if FLOOR_SHEEN_ENABLED
+    // つやの映り込みの明るい光は、霧で消えた分の一部を戻している（霧の中でも照明はにじんで見える）
+    color.rgb += sheenGlow * fogFactor * FLOOR_SHEEN_FOG_RETAIN;
+#endif
     // 床の近くに溜まって流れる霧（懐中電灯の円錐の中だけ白く浮かぶ。horrorMist.hlsli）。
-    // 映り込みの強い所だけ霧を少し薄める。
+    // 映り込みの強い所（水たまりの反射と床のつや）だけ霧を少し薄める。
     const float3 beforeMist = color.rgb;
     color.rgb = ApplyHorrorMist(color.rgb, input.worldPos, input.viewPos, lighting);
-    color.rgb = lerp(color.rgb, beforeMist, reflectionStrength * PUDDLE_REFLECTION_MIST_REDUCTION);
+    color.rgb = lerp(color.rgb, beforeMist, saturate(reflectionStrength * PUDDLE_REFLECTION_MIST_REDUCTION +
+        appliedSheen * FLOOR_SHEEN_MIST_REDUCTION));
     // 天井の照明や非常灯から下へ落ちる光の筋（霧に散った光。horrorMist.hlsli）
     color.rgb += GetLightShafts(input.worldPos, pointLightListOffset, pointLightCount, input.pos.xy);
     // 赤い濁流の上では、霧と光の筋が足した白い光も水に吸わせ、水面を白っぽいピンクにせず暗い赤に保っている
