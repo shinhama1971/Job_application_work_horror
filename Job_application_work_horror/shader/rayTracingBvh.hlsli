@@ -42,6 +42,8 @@ StructuredBuffer<float4> g_RtSurfaces : register(SIGNAL_LOST_TEXTURE_REGISTER(SI
 #define RT_STACK_SIZE 32
 // 1本の光線で調べるノードの数の上限（GPU の時間が場面によって跳ね上がらないように。超えたら、それまでの一番近い当たりを使う）
 #define RT_MAX_NODE_VISITS 256
+// 影の光線で調べるノードの数の上限（影の光線は1つの当たりで済むので、反射の光線より少なくしている）
+#define RT_MAX_SHADOW_NODE_VISITS 160
 // 当たらなかったときの距離
 #define RT_NO_HIT 3.0e38f
 // 光線が三角形とほぼ平行（行列式がこれより小さい）なら当たらないとする
@@ -178,6 +180,69 @@ bool TraceRtClosest(float3 origin, float3 direction, float maxDistance, out floa
         }
     }
     return hitTriangle != RT_INVALID_TRIANGLE;
+}
+
+// 影の光線：光線が maxDistance までに、どれか1つの三角形に当たるかだけを調べる（一番近い当たりは探さない）。
+// 1つ見つけた所でやめ、近い子から調べる並べ替えもしないので、TraceRtClosest より軽い。
+// 調べるノードの数の上限を超えたら「当たらなかった」（照らされている）とする（影が欠けても、真っ黒な誤りにはならないように）
+bool TraceRtAny(float3 origin, float3 direction, float maxDistance)
+{
+    const float3 safeDirection = float3(
+        abs(direction.x) > RT_DIRECTION_EPSILON ? direction.x : RT_DIRECTION_EPSILON,
+        abs(direction.y) > RT_DIRECTION_EPSILON ? direction.y : RT_DIRECTION_EPSILON,
+        abs(direction.z) > RT_DIRECTION_EPSILON ? direction.z : RT_DIRECTION_EPSILON);
+    const float3 inverseDirection = 1.0f / safeDirection;
+
+    uint stack[RT_STACK_SIZE];
+    uint stackSize = 0;
+    uint nodeIndex = 0;
+    [loop]
+    for (uint visit = 0; visit < RT_MAX_SHADOW_NODE_VISITS; ++visit)
+    {
+        const RtNode node = g_RtNodes[nodeIndex];
+        bool descend = IntersectRtBounds(origin, inverseDirection, node.BoundsMin, node.BoundsMax, maxDistance) < RT_NO_HIT;
+        if (descend && node.Count > 0)
+        {
+            [loop]
+            for (uint index = 0; index < node.Count; ++index)
+            {
+                const RtTriangle rtTriangle = g_RtTriangles[node.LeftOrFirst + index];
+                const float3 p = cross(direction, rtTriangle.Edge2);
+                const float determinant = dot(rtTriangle.Edge1, p);
+                if (abs(determinant) < RT_PARALLEL_EPSILON)
+                {
+                    continue;
+                }
+                const float inverseDeterminant = 1.0f / determinant;
+                const float3 fromVertex = origin - rtTriangle.V0;
+                const float u = dot(fromVertex, p) * inverseDeterminant;
+                const float3 q = cross(fromVertex, rtTriangle.Edge1);
+                const float v = dot(direction, q) * inverseDeterminant;
+                const float t = dot(rtTriangle.Edge2, q) * inverseDeterminant;
+                if (u >= 0.0f && v >= 0.0f && u + v <= 1.0f && t > RT_MIN_HIT_DISTANCE && t < maxDistance)
+                {
+                    return true;
+                }
+            }
+            descend = false;
+        }
+        if (descend)
+        {
+            // 内側のノード：左の子へ進み、右の子をあとで調べる
+            nodeIndex = node.LeftOrFirst;
+            if (stackSize < RT_STACK_SIZE)
+            {
+                stack[stackSize++] = node.LeftOrFirst + 1;
+            }
+            continue;
+        }
+        if (stackSize == 0)
+        {
+            break;
+        }
+        nodeIndex = stack[--stackSize];
+    }
+    return false;
 }
 
 // 当たった三角形の向き（光線の来た側を向ける）・色（材質の色 × 頂点の色）・光る色を読んでいる

@@ -118,6 +118,8 @@
 #define SIGNAL_LOST_RT_SURFACES_SLOT 22
 // BVH に入れる三角形の上限（これより多い場面では、超えた分を入れない）
 #define SIGNAL_LOST_RT_MAX_TRIANGLES 600000
+// 反射の中の影：反射の光線が当たった面から光源へ、BVH で影の光線を飛ばすか（1 = 飛ばす）
+#define SIGNAL_LOST_RT_SHADOWS_ENABLED 1
 // 【実験】霧（距離の霧・床の近くの霧・流れるもや）を使うか。0 にすると霧をすべて消す（反射の映り込みを霧なしで見るため）
 #define SIGNAL_LOST_FOG_ENABLED 1
 #define SIGNAL_LOST_SHADOW_COMPARISON_SAMPLER_SLOT 1
