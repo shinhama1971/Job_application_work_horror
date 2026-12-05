@@ -191,5 +191,20 @@
 // 床の近くを流れるもやを、つやの強さに合わせて薄める割合（水たまりの PUDDLE_REFLECTION_MIST_REDUCTION と同じ考え方）。
 // 赤い廊下でつやを消していたのは、霧よりも、懐中電灯の光の中で白く浮かぶこのもやだった（つやの強さ 0.3〜0.5 の所で、もやを4〜6割薄める）
 #define FLOOR_SHEEN_MIST_REDUCTION 1.2f
+// 時間方向に混ぜるつや（SheenHistory）：
+// ・光線をゆがめるノイズの位置を、フレームごとにずらす。フレームの番号を数える速さ、ずらし方（R2 数列。続けて出しても偏らない）、
+//   ずらす広さ（ノイズの座標で。ノイズの1目より十分広く）
+#define SHEEN_TEMPORAL_FRAMES_PER_SECOND 60.0f
+#define SHEEN_TEMPORAL_SEQUENCE float2(0.7548776662f, 0.5698402910f)
+#define SHEEN_TEMPORAL_OFFSET_RANGE 23.0f
+// ・前のフレームの値を混ぜる割合（大きいほどなめらかで、変化への追従は遅い。0.85 で約7フレーム分を平均する）
+#define SHEEN_HISTORY_WEIGHT 0.85f
+// ・残像を抑えるため、前のフレームの値を、今の値のこの倍率の範囲に収める（懐中電灯を急に動かしたときに、古い明るさを長く残さない）。
+//   暗い所で範囲が0にならないよう、上に足す小さな幅も持たせている
+#define SHEEN_HISTORY_MIN_RATIO 0.4f
+#define SHEEN_HISTORY_MAX_RATIO 2.5f
+#define SHEEN_HISTORY_CLAMP_FLOOR 0.02f
+// ・履歴の a がこれより大きい画素だけ、前のフレームの値がある（消した画素は 0）
+#define SHEEN_HISTORY_VALID_ALPHA 0.5f
 
 #endif

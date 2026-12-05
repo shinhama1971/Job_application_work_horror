@@ -14,6 +14,7 @@
 #include "PostProcess.h"
 #include "ReflectionProbe.h"
 #include "ScreenSpaceReflection.h"
+#include "SheenHistory.h"
 #include "ShadowMap.h"
 #include "TiledLighting.h"
 #include "Renderer.h"
@@ -66,6 +67,7 @@ namespace Core
           m_FigureVolumes(std::make_unique<Effect::FigureVolumes>()),
           m_AmbientOcclusion(std::make_unique<Effect::AmbientOcclusion>()),
           m_ScreenSpaceReflection(std::make_unique<Effect::ScreenSpaceReflection>()),
+          m_SheenHistory(std::make_unique<Effect::SheenHistory>()),
           m_TiledLighting(std::make_unique<Effect::TiledLighting>()),
           m_GpuTimer(std::make_unique<GpuTimer>())
     {
@@ -132,6 +134,7 @@ namespace Core
         m_Instance->m_RayTracing = std::make_unique<Effect::RayTracingScene>();
         m_Instance->m_RayTracing->Init();
         m_Instance->m_ScreenSpaceReflection->Init(Application::GetWidth(), Application::GetHeight());
+        m_Instance->m_SheenHistory->Init(static_cast<int>(Application::GetWidth()), static_cast<int>(Application::GetHeight()));
         m_Instance->m_TiledLighting->Init();
         if (!m_Instance->m_ShadowMap->Init() || !m_Instance->m_PointShadowMap->Init() ||
             !m_Instance->m_PostProcess->Init())
@@ -309,6 +312,7 @@ namespace Core
         m_Instance->m_GlobalIllumination->Uninit();
         m_Instance->m_RayTracing->Uninit();
         m_Instance->m_ScreenSpaceReflection->Uninit();
+        m_Instance->m_SheenHistory->Uninit();
 
         m_Instance->m_Sound.Uninit();
         m_Instance->m_SoundReady = false;
@@ -464,6 +468,7 @@ namespace Core
         // 前の場所の景色を金属に映さないよう、環境マップを次の描画で6面とも撮り直させている
         m_EnvironmentProbe->Invalidate();
         m_ScreenSpaceReflection->Invalidate();
+        m_SheenHistory->Invalidate();
         // 光の筋の揺らぎの時間も最初に戻している（前のシーン（タイトルの後ろの森など）の長さで、次のシーンの見え方が変わらないように）
         m_LightShafts->ResetTime();
 

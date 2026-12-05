@@ -9,6 +9,7 @@
 #include "Application.h"
 #include "Game.h"
 #include "Player.h"
+#include "SheenHistory.h"
 #include "TechDemo.h"
 #include "Utility.h"
 #include "Wall.h"
@@ -401,6 +402,14 @@ void Ground::Draw(Camera* cam)
 	ID3D11Buffer* puddleCellBuffer = m_PuddleCellBuffer.Get();
 	devicecontext->PSSetConstantBuffers(PuddleCellBufferSlot, 1, &puddleCellBuffer);
 
+	// プレイヤーの視点で描くときだけ、床のつやの反射の色を履歴の画像（描き先の2枚目）にも書かせている（SheenHistory）
+	Effect::SheenHistory* sheenHistory = Core::Game::GetInstance()->GetSheenHistory();
+	const bool writesSheenHistory = sheenHistory != nullptr && cam == Core::Game::GetInstance()->GetCamera();
+	if (writesSheenHistory)
+	{
+		sheenHistory->BindForFloor();
+	}
+
 	devicecontext->DrawIndexed(
 		(UINT)m_Indices.size(),	// 描くインデックスの数
 		0,					// インデックスバッファの最初の位置
@@ -410,6 +419,10 @@ void Ground::Draw(Camera* cam)
 	if (drawsPuddleMeshes)
 	{
 		DrawWaterSurfaces(cam, false, &wetFloor);
+	}
+	if (writesSheenHistory)
+	{
+		sheenHistory->UnbindFromFloor();
 	}
 
 	// 天井からの水滴と、足元の波紋を描いている

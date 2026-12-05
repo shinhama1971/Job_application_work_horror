@@ -113,6 +113,10 @@ HRESULT Renderer::CreateBlendStates()
     BlendDesc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO; // 下の透明度は使わない
     BlendDesc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD; // 透明度も足す
     BlendDesc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL; // 赤・緑・青・透明度のすべてを書き込む
+    // 描き先の2枚目（床を描く間だけ付ける、床のつやの履歴。SheenHistory）は、どの設定でも重ねずにそのまま書く。
+    // 描き先ごとに別の設定を使っているので、ここで決めないと書き込みのマスクが0のままになり、何も書かれなかった
+    BlendDesc.RenderTarget[1].BlendEnable = FALSE;
+    BlendDesc.RenderTarget[1].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
     HRESULT hr = m_pDevice->CreateBlendState(
         &BlendDesc, m_pBlendState[BS_NONE].ReleaseAndGetAddressOf());
     if (FAILED(hr)) return hr;

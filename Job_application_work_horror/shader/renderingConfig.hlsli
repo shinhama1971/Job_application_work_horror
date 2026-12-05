@@ -123,6 +123,8 @@
 #define SIGNAL_LOST_RT_TLAS_NODES_SLOT 26
 // RayTracingScene が設定する SRV の数（t20〜t26）
 #define SIGNAL_LOST_RT_VIEW_COUNT 7
+// 床のつやを時間方向に混ぜる、前のフレームの反射の色（SheenHistory。wetFloorPS が読む）
+#define SIGNAL_LOST_SHEEN_HISTORY_TEXTURE_SLOT 27
 // BVH に入れる三角形の上限（これより多い場面では、超えた分を入れない）
 #define SIGNAL_LOST_RT_MAX_TRIANGLES 600000
 // 反射の中の影：反射の光線が当たった面から光源へ、BVH で影の光線を飛ばすか（1 = 飛ばす）

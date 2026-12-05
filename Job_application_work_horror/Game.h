@@ -53,6 +53,7 @@ namespace Effect
     class RayTracingScene;
     class LightShafts;
     class ScreenSpaceReflection;
+    class SheenHistory;
     class TiledLighting;
 }
 class GpuTimer;
@@ -95,6 +96,8 @@ namespace Core
         std::unique_ptr<Effect::LightShafts> m_LightShafts;
         unsigned int m_EnvironmentQualityFrame = 0;
         std::unique_ptr<Effect::ScreenSpaceReflection> m_ScreenSpaceReflection;
+        // 床のつや（粗い反射）を時間方向に混ぜるための、前のフレームの反射の色（t27）
+        std::unique_ptr<Effect::SheenHistory> m_SheenHistory;
         std::unique_ptr<Effect::TiledLighting> m_TiledLighting;
         // 毎フレームObjectから集める点光源。確保し直しを避けるため、同じvectorを使い回している。
         std::vector<ENVIRONMENT_POINT_LIGHT> m_FramePointLights;
@@ -433,6 +436,12 @@ namespace Core
         Effect::PostProcess* GetPostProcess()
         {
             return m_PostProcess.get();
+        }
+
+        // 床（Ground）が、プレイヤーの視点で描く間だけ履歴の描き先を付けるのに使う
+        Effect::SheenHistory* GetSheenHistory()
+        {
+            return m_SheenHistory.get();
         }
 
         Effect::TiledLighting* GetTiledLighting()

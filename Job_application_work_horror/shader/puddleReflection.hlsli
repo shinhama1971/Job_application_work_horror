@@ -133,8 +133,9 @@ static const float FIGURE_REFLECTION_SHADE = 0.12f;
 // SSRは深度プリパスの深度と前のフレームの画面を使うため、それが用意されているとき（ReflectionParams.y）だけ使っている。
 // figure は「水たまり」の異変の人影が光線を遮った度合い（0〜1）で、床の色そのものも沈めるのに使っている。
 // 同じ位置の水面には、重なったメッシュのどちらから描いても同じ距離で反射を求める。
+// grainOffset は、粗い面で光線をゆがめるノイズを読む位置のずらし（床のつやを時間方向に混ぜるとき、フレームごとに変える）
 float3 TraceRayReflection(float3 worldPosition, float3 worldNormal, float roughness, float distanceFromCamera,
-    out float figure, out float nearVertical)
+    out float figure, out float nearVertical, float2 grainOffset = float2(0.0f, 0.0f))
 {
     figure = 0.0f;
     nearVertical = 0.0f;
@@ -158,8 +159,8 @@ float3 TraceRayReflection(float3 worldPosition, float3 worldNormal, float roughn
     {
         // ノイズの格子は床の向き（x・z）に沿った四角なので、そのまま使うと映り込みが四角いモザイクに割れて見えた。
         // 座標を斜めに回し、細かさの違う2段を重ねて、格子の向きが見えないようにしている
-        const float2 grainPosition = mul(worldPosition.xz, RT_ROUGH_GRAIN_ROTATION) * RT_ROUGH_GRAIN_SCALE;
-        const float2 fineGrainPosition = mul(worldPosition.xz, transpose(RT_ROUGH_GRAIN_ROTATION)) * RT_ROUGH_GRAIN_FINE_SCALE;
+        const float2 grainPosition = mul(worldPosition.xz, RT_ROUGH_GRAIN_ROTATION) * RT_ROUGH_GRAIN_SCALE + grainOffset;
+        const float2 fineGrainPosition = mul(worldPosition.xz, transpose(RT_ROUGH_GRAIN_ROTATION)) * RT_ROUGH_GRAIN_FINE_SCALE + grainOffset;
         const float2 grain = (float2(
             FastValueNoise(grainPosition) + FastValueNoise(fineGrainPosition + RT_ROUGH_GRAIN_SEED) * RT_ROUGH_GRAIN_FINE_WEIGHT,
             FastValueNoise(grainPosition + RT_ROUGH_GRAIN_SEED) + FastValueNoise(fineGrainPosition) * RT_ROUGH_GRAIN_FINE_WEIGHT) /

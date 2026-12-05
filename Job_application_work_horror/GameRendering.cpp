@@ -16,6 +16,7 @@
 #include "PostProcess.h"
 #include "ReflectionProbe.h"
 #include "ScreenSpaceReflection.h"
+#include "SheenHistory.h"
 #include "ShadowMap.h"
 #include "TiledLighting.h"
 #include "Application.h"
@@ -227,6 +228,10 @@ namespace Core
         {
             game.m_ScreenSpaceReflection->Prepare(game.m_PostProcess->GetCapturedSceneSRV());
         }
+        // 床のつやを時間方向に混ぜる履歴：レイ反射のときだけ、床を描く間に今の反射の色を書かせ、前のフレームの分を t27 で読ませている
+        // （前のフレームとの対応づけに、SSR の前のカメラと深度を使う）
+        game.m_SheenHistory->BeginFrame(useScreenSpaceReflection &&
+            reflectionMethod == Tools::TechDemo::ReflectionMethod::RoomRay);
         game.DrawMainSceneObjects(stats);
         // 濁流の波頭は、背後の壁と床を描き終えた画像を屈折させる。
         if (game.m_CurrentScene == SceneName::Stage)
@@ -237,6 +242,7 @@ namespace Core
             }
         }
         game.m_GpuTimer->EndPass(GpuPass::MainScene, context);
+        game.m_SheenHistory->EndFrame();
         if (useScreenSpaceReflection)
         {
             game.m_ScreenSpaceReflection->Unbind();

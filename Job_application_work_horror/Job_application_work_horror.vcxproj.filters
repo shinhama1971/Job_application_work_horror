@@ -303,6 +303,9 @@
     <ClCompile Include="ScreenSpaceReflection.cpp">
       <Filter>ソース ファイル\Rendering\Effects</Filter>
     </ClCompile>
+    <ClCompile Include="SheenHistory.cpp">
+      <Filter>ソース ファイル\Rendering\Effects</Filter>
+    </ClCompile>
     <ClCompile Include="ShadowMap.cpp">
       <Filter>ソース ファイル\Rendering\Effects</Filter>
     </ClCompile>
@@ -789,6 +792,9 @@
       <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
     </ClInclude>
     <ClInclude Include="ScreenSpaceReflection.h">
+      <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="SheenHistory.h">
       <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
     </ClInclude>
     <ClInclude Include="ShadowMap.h">

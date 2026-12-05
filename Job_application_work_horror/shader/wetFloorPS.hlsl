@@ -142,7 +142,54 @@ float3 SampleProbeReflection(float3 worldPosition, float3 worldNormal)
 #include "wetFloorMaterialSettings.hlsli"
 #include "wetFloorStages.hlsli"
 
-float4 main(in LIT_PS_IN input) : SV_Target
+// 床のつやを時間方向に混ぜる、前のフレームのつやの反射の色（t27。rgb = 色、a = 1 ならその画素に値がある。SheenHistory）
+Texture2D<float4> g_SheenHistory : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_SHEEN_HISTORY_TEXTURE_SLOT));
+// 今のフレームのつやの反射の色。描き先の2枚目へ書く（床を描く間だけ SheenHistory が付けている。付いていなければ捨てられる）
+static float4 g_SheenHistoryOutput = 0.0f;
+
+// 床の位置 worldPos を、前のフレームのカメラ（SSR と同じ物）で画面の位置へ戻し、そこに前のフレームのつやの値があり、
+// 前の深度がこの床の位置と合う（ほかの物に隠れていなかった）ときだけ、その値を返している
+bool ReadSheenHistory(float3 worldPos, out float3 history)
+{
+    history = 0.0f;
+    uint width;
+    uint height;
+    g_SheenHistory.GetDimensions(width, height);
+    if (width == 0 || ReflectionParams.y <= FLOOR_FLAG_THRESHOLD)
+    {
+        return false;
+    }
+    const float4 previousClip = mul(float4(worldPos, 1.0f), PreviousReflectionViewProjection);
+    if (previousClip.w <= SSR_MIN_PROJECTION_W)
+    {
+        return false;
+    }
+    const float2 previousUv = previousClip.xy / previousClip.w * float2(0.5f, -0.5f) + 0.5f;
+    if (any(previousUv < 0.0f) || any(previousUv >= 1.0f))
+    {
+        return false;
+    }
+    const int3 texel = int3(previousUv * float2(width, height), 0);
+    const float4 stored = g_SheenHistory.Load(texel);
+    if (stored.a < SHEEN_HISTORY_VALID_ALPHA)
+    {
+        return false;
+    }
+    // 前の深度から奥行きへ戻して比べている（rayReflection.hlsli の SSR と同じ式と許容幅）
+    const float previousDepth = g_PreviousSsrDepth.Load(texel);
+    const float previousForwardSign = PreviousReflectionDepth.z;
+    const float previousSceneDistance = previousForwardSign * PreviousReflectionDepth.y /
+        (previousForwardSign * previousDepth - PreviousReflectionDepth.x);
+    const float tolerance = SSR_MIN_HISTORY_TOLERANCE + previousClip.w * SSR_HISTORY_TOLERANCE_PER_DEPTH;
+    if (abs(previousSceneDistance - previousClip.w) > tolerance)
+    {
+        return false;
+    }
+    history = stored.rgb;
+    return true;
+}
+
+float4 ShadeWetFloor(in LIT_PS_IN input)
 {
     float4 color = input.col;
     // 床の古さ（目地・ひび）の凹凸を入れた法線。古さのない面では元の法線のまま。
@@ -362,8 +409,27 @@ float4 main(in LIT_PS_IN input) : SV_Target
         const float sheenRoughness = saturate(FLOOR_SHEEN_ROUGHNESS - (sheenPatch - 0.5f) * FLOOR_SHEEN_ROUGHNESS_NOISE);
         float sheenFigure;
         float sheenNearVertical;
-        const float3 sheenReflection = TraceRayReflection(input.worldPos, sheenNormal, sheenRoughness,
-            distanceFromCamera, sheenFigure, sheenNearVertical);
+        // 時間方向に混ぜる：前のフレームの値があるときは、光線をゆがめるノイズの位置をフレームごとにずらし（毎フレーム違う向きの光線）、
+        // 前のフレームの値と混ぜていく。何本もの光線を平均したのと同じになり、粗い面の映り込みが、波打ったぼけから本物のぼけに近づく。
+        // 前のフレームの値がないとき（最初のフレーム・隠れていた所・画面の端）は、ずらさずに今の1本だけを使う（ちらつかない）
+        float3 sheenHistory;
+        const bool hasSheenHistory = ReadSheenHistory(input.worldPos, sheenHistory);
+        float2 sheenGrainOffset = float2(0.0f, 0.0f);
+        if (hasSheenHistory)
+        {
+            const float sheenFrame = floor(WetTime * SHEEN_TEMPORAL_FRAMES_PER_SECOND);
+            sheenGrainOffset = frac(sheenFrame * SHEEN_TEMPORAL_SEQUENCE) * SHEEN_TEMPORAL_OFFSET_RANGE;
+        }
+        float3 sheenReflection = TraceRayReflection(input.worldPos, sheenNormal, sheenRoughness,
+            distanceFromCamera, sheenFigure, sheenNearVertical, sheenGrainOffset);
+        if (hasSheenHistory)
+        {
+            // 前のフレームの値は、今の値の決まった倍率の範囲に収めてから混ぜている（残像を長く残さない）
+            const float3 clampedHistory = clamp(sheenHistory, sheenReflection * SHEEN_HISTORY_MIN_RATIO,
+                sheenReflection * SHEEN_HISTORY_MAX_RATIO + SHEEN_HISTORY_CLAMP_FLOOR);
+            sheenReflection = lerp(sheenReflection, clampedHistory, SHEEN_HISTORY_WEIGHT);
+        }
+        g_SheenHistoryOutput = float4(sheenReflection, 1.0f);
         const float3 beforeSheen = color.rgb;
         color.rgb = lerp(color.rgb, sheenReflection, sheenStrength);
         sheenGlow = max(color.rgb - beforeSheen, 0.0f);
@@ -453,4 +519,20 @@ float4 main(in LIT_PS_IN input) : SV_Target
     // 音で輪郭が浮かぶ部屋：広がる音の輪が床を通る所を光らせている（輪がないときは何も足さない）
     color.rgb += GetEchoReveal(input.worldPos, normalize(input.worldNormal));
     return color;
+}
+
+// 描き先の1枚目に床の色、2枚目に今のフレームのつやの反射の色（SheenHistory。付いていないときは捨てられる）を書いている
+struct WET_FLOOR_PS_OUT
+{
+    float4 Color : SV_Target0;
+    float4 SheenHistory : SV_Target1;
+};
+
+WET_FLOOR_PS_OUT main(in LIT_PS_IN input)
+{
+    WET_FLOOR_PS_OUT output;
+    g_SheenHistoryOutput = 0.0f;
+    output.Color = ShadeWetFloor(input);
+    output.SheenHistory = g_SheenHistoryOutput;
+    return output;
 }

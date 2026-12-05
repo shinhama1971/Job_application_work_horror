@@ -264,6 +264,7 @@
     <ClCompile Include="PlayerFlashlight.cpp" />
     <ClCompile Include="ReflectionProbe.cpp" />
     <ClCompile Include="ScreenSpaceReflection.cpp" />
+    <ClCompile Include="SheenHistory.cpp" />
     <ClCompile Include="PostProcess.cpp" />
     <ClCompile Include="PostProcessBloom.cpp" />
     <ClCompile Include="Renderer.cpp" />
@@ -423,6 +424,7 @@
     <ClInclude Include="CubeMapGeometry.h" />
     <ClInclude Include="ReflectionProbe.h" />
     <ClInclude Include="ScreenSpaceReflection.h" />
+    <ClInclude Include="SheenHistory.h" />
     <ClInclude Include="PostProcess.h" />
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="RenderTexture.h" />
