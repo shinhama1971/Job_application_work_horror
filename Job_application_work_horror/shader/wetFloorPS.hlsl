@@ -280,8 +280,11 @@ float4 main(in LIT_PS_IN input) : SV_Target
     float4 alternateReflection = 0.0f;
     // 反射像は実際に広がる波の傾きで少しだけ揺らす。床の凹凸と細かいノイズは光沢と波の輪に使う。
     // 遠くの水たまりは、映った景色の揺れも少し大きくして、輪が映り込みを乱す様子が見えるようにしている
+    // BVH のレイトレで映すときは、くっきりした輪郭が割れないよう、揺らす量を弱めている（PUDDLE_REFLECTION_SLOPE_RAY_TRACED）
+    const float slopeScale = reflectionMode == SIGNAL_LOST_REFLECTION_ROOM_RAY && IsRayTracingAvailable() ?
+        PUDDLE_REFLECTION_SLOPE_RAY_TRACED : 1.0f;
     const float2 reflectionSlope = clamp(-rippleWave.yz * PUDDLE_REFLECTION_SLOPE_SCALE * farRippleBoost,
-        -PUDDLE_REFLECTION_MAX_SLOPE * farRippleBoost, PUDDLE_REFLECTION_MAX_SLOPE * farRippleBoost);
+        -PUDDLE_REFLECTION_MAX_SLOPE * farRippleBoost, PUDDLE_REFLECTION_MAX_SLOPE * farRippleBoost) * slopeScale;
     const float3 reflectionNormal = normalize(float3(reflectionSlope.x, 1.0f, reflectionSlope.y));
     // 「水たまり」の異変の人影が、反射の光線を遮った度合い（レイ反射のときだけ求めている）
     float puddleFigure = 0.0f;

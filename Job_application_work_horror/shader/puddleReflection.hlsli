@@ -55,6 +55,9 @@ float TracePuddleFigure(float3 origin, float3 direction)
 // 波紋で反射像が揺れる強さ。傾きを制限して、反射が大きく飛ばないようにする。
 static const float PUDDLE_REFLECTION_SLOPE_SCALE = 0.28f;
 static const float PUDDLE_REFLECTION_MAX_SLOPE = 0.045f;
+// BVH のレイトレで映すときに、波紋で反射像を揺らす量に掛ける割合。レイトレは物の輪郭をくっきり当てるので、
+// 部屋の形や SSR と同じ量で揺らすと、棚や柱の映り込みが細かく割れて砂のように見える。輪郭が読める程度に弱めている
+static const float PUDDLE_REFLECTION_SLOPE_RAY_TRACED = 0.45f;
 
 // 水を正面から見たときと斜めから見たときの反射を調整し、汚れのある箇所では弱める。
 static const float PUDDLE_REFLECTION_FACE = 0.07f;

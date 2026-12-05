@@ -452,6 +452,48 @@ float GetRoomReflectionDetail(float3 hitPosition, float3 hitNormal)
 #define ROOM_REFLECTION_SHADOW_LUMINANCE float3(0.2126f, 0.7152f, 0.0722f)
 // ・懐中電灯の影の光線を、目の手前で止める距離（持っている手や体は BVH にないが、目のすぐ前の物に当たらないように）
 #define ROOM_REFLECTION_SHADOW_EYE_MARGIN 2.0f
+// ・やわらかい影：光源を点ではなく円盤とみなし、円盤の中の2点へ影の光線を飛ばして、遮られた割合で暗くしている。
+//   円盤の半径（天井の照明・裸電球は約25cm、懐中電灯のレンズは約6cm）と、2点を置く円盤の中の位置（中心からの割合）
+#define ROOM_REFLECTION_SHADOW_LIGHT_RADIUS 6.0f
+#define ROOM_REFLECTION_SHADOW_EYE_RADIUS 1.5f
+#define ROOM_REFLECTION_SHADOW_SAMPLE_OFFSET 0.7f
+// ・2点の向きを、当たった位置ごとに回す角度のもとになるハッシュの係数（フレームで変わらないので、ちらつかない）
+#define ROOM_REFLECTION_SHADOW_HASH_SCALE 0.7f
+#define ROOM_REFLECTION_SHADOW_HASH_DOT float3(12.9898f, 78.233f, 37.719f)
+#define ROOM_REFLECTION_SHADOW_HASH_GAIN 43758.5453f
+#define ROOM_REFLECTION_SHADOW_SAMPLE_COUNT 2
+// ・円盤の向きを決める補助の軸を、上向きから横向きへ切り替える光線の上下の成分（真上・真下の光源で外積が0にならないように）と、1回転の角度
+#define ROOM_REFLECTION_SHADOW_BASIS_LIMIT 0.9f
+#define ROOM_REFLECTION_SHADOW_FULL_TURN 6.28318530f
+
+// やわらかい影の光線：origin から、中心 lightCenter・半径 lightRadius の円盤の中の2点へ影の光線を飛ばし、
+// 照らされている割合（0 = 2本とも遮られた、1 = どちらも届いた）を返している。margin は光源の手前で光線を止める距離。
+// 2点は円盤の中心をはさんで向かい合わせに置き、その向きを当たった位置のハッシュで回している（影のふちの近くでは、
+// 画素ごとに片方だけ遮られて半分の暗さになり、ふちがぼける）
+float TraceRtSoftShadow(float3 origin, float3 lightCenter, float lightRadius, float margin)
+{
+    const float3 toCenter = lightCenter - origin;
+    const float3 axis = normalize(toCenter);
+    const float3 side = normalize(cross(axis, abs(axis.y) < ROOM_REFLECTION_SHADOW_BASIS_LIMIT ? float3(0.0f, 1.0f, 0.0f) : float3(1.0f, 0.0f, 0.0f)));
+    const float3 up = cross(axis, side);
+    const float angle = frac(sin(dot(origin * ROOM_REFLECTION_SHADOW_HASH_SCALE, ROOM_REFLECTION_SHADOW_HASH_DOT)) *
+        ROOM_REFLECTION_SHADOW_HASH_GAIN) * ROOM_REFLECTION_SHADOW_FULL_TURN;
+    const float3 offset = (side * cos(angle) + up * sin(angle)) * lightRadius * ROOM_REFLECTION_SHADOW_SAMPLE_OFFSET;
+    float lit = 0.0f;
+    [unroll]
+    for (int sample = 0; sample < ROOM_REFLECTION_SHADOW_SAMPLE_COUNT; ++sample)
+    {
+        const float3 toLight = toCenter + (sample == 0 ? offset : -offset);
+        const float distance = length(toLight);
+        // 中心からずらした点の近くには照明の器具（光源を囲む箱）があるので、円盤の半径の分だけ手前で止める
+        // （止めないと、器具そのものに当たって、照明の真下の明るい所まで半分暗くなった）
+        if (!TraceRtSceneAny(origin, toLight / max(distance, ROOM_REFLECTION_MIN_DIVISOR), distance - margin - lightRadius))
+        {
+            lit += 1.0f;
+        }
+    }
+    return lit / float(ROOM_REFLECTION_SHADOW_SAMPLE_COUNT);
+}
 #define ROOM_REFLECTION_LIGHT_LAMBERT_WEIGHT 0.80f
 
 // 水面で跳ねた懐中電灯の光は、壁へ届く前に弱める。
@@ -571,17 +613,16 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
                 const float lambert = saturate(dot(hitNormal, toLightDirection));
                 float3 lightContribution = lightColor * attenuation * (ROOM_REFLECTION_LIGHT_GRAZING_RESPONSE + lambert * ROOM_REFLECTION_LIGHT_LAMBERT_WEIGHT);
 #if SIGNAL_LOST_RT_SHADOWS_ENABLED
-                // 反射の中の影：当たった面から光源へ影の光線を飛ばし、間に柱や棚や扉があれば、この光源の光を当てない
+                // 反射の中の影：当たった面から光源の円盤の2点へ影の光線を飛ばし、間に柱や棚や扉があれば、遮られた割合だけ暗くする
                 [branch]
                 if (castsShadows && shadowRays < ROOM_REFLECTION_SHADOW_MAX_LIGHTS &&
                     dot(lightContribution, ROOM_REFLECTION_SHADOW_LUMINANCE) > ROOM_REFLECTION_SHADOW_MIN_LUMINANCE &&
                     lightDistance > ROOM_REFLECTION_SHADOW_LIGHT_MARGIN)
                 {
                     ++shadowRays;
-                    if (TraceRtSceneAny(shadowOrigin, toLightDirection, lightDistance - ROOM_REFLECTION_SHADOW_LIGHT_MARGIN))
-                    {
-                        lightContribution *= 1.0f - ROOM_REFLECTION_SHADOW_STRENGTH;
-                    }
+                    const float lit = TraceRtSoftShadow(shadowOrigin, pointLight.PositionRange.xyz,
+                        ROOM_REFLECTION_SHADOW_LIGHT_RADIUS, ROOM_REFLECTION_SHADOW_LIGHT_MARGIN);
+                    lightContribution *= 1.0f - ROOM_REFLECTION_SHADOW_STRENGTH * (1.0f - lit);
                 }
 #endif
                 lighting += lightContribution;
@@ -607,13 +648,15 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
                 GetFlashlightBeamProfile(pixelDirection) * rangeFade * rangeFade *
                 (ROOM_REFLECTION_FLASHLIGHT_BASE + saturate(dot(hitNormal, toEye)) * ROOM_REFLECTION_FLASHLIGHT_FACING);
 #if SIGNAL_LOST_RT_SHADOWS_ENABLED
-            // 懐中電灯の影：懐中電灯は目の位置にあるので、当たった面から目へ影の光線を飛ばす（柱の陰の壁は、反射の中でも暗い）
+            // 懐中電灯の影：懐中電灯は目の位置にあるので、当たった面から目のまわりのレンズの大きさの2点へ影の光線を飛ばす
+            // （柱の陰の壁は、反射の中でも暗い）
             [branch]
             if (castsShadows && eyeDistance > ROOM_REFLECTION_SHADOW_EYE_MARGIN &&
-                dot(flashlightContribution, ROOM_REFLECTION_SHADOW_LUMINANCE) > ROOM_REFLECTION_SHADOW_MIN_LUMINANCE &&
-                TraceRtSceneAny(shadowOrigin, toEye, eyeDistance - ROOM_REFLECTION_SHADOW_EYE_MARGIN))
+                dot(flashlightContribution, ROOM_REFLECTION_SHADOW_LUMINANCE) > ROOM_REFLECTION_SHADOW_MIN_LUMINANCE)
             {
-                flashlightContribution *= 1.0f - ROOM_REFLECTION_SHADOW_STRENGTH;
+                const float lit = TraceRtSoftShadow(shadowOrigin, GetMistEyePosition(), ROOM_REFLECTION_SHADOW_EYE_RADIUS,
+                    ROOM_REFLECTION_SHADOW_EYE_MARGIN);
+                flashlightContribution *= 1.0f - ROOM_REFLECTION_SHADOW_STRENGTH * (1.0f - lit);
             }
 #endif
             lighting += flashlightContribution;
