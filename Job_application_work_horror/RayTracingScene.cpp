@@ -205,6 +205,11 @@ namespace Effect
             m_PendingBuild.wait();
             m_PendingBuild = {};
         }
+        for (std::future<BuildResult>& discarded : m_DiscardedBuilds)
+        {
+            discarded.wait();
+        }
+        m_DiscardedBuilds.clear();
         Bind(false);
         m_NodeView.Reset();
         m_NodeBuffer.Reset();
@@ -230,8 +235,38 @@ namespace Effect
         m_Objects.clear();
     }
 
+    void RayTracingScene::Invalidate()
+    {
+        // 作っている途中の前の場面の BVH は、別の置き場へ移すだけにしている（待つと、場面の切り替えで止まるため）
+        if (m_PendingBuild.valid())
+        {
+            m_DiscardedBuilds.push_back(std::move(m_PendingBuild));
+            m_PendingBuild = {};
+        }
+        m_NodeView.Reset();
+        m_NodeBuffer.Reset();
+        m_TriangleView.Reset();
+        m_TriangleBuffer.Reset();
+        m_TriangleCount = 0;
+        m_NodeCount = 0;
+        m_BuiltSignature = 0;
+        m_PendingSignature = 0;
+        m_BuiltInstances.clear();
+        m_BuiltWorlds.clear();
+        m_BuiltIdentities.clear();
+        m_InstanceSlots.clear();
+        m_Objects.clear();
+        m_DynamicInstanceCount = 0;
+        Bind(false);
+    }
+
     void RayTracingScene::Update(const std::vector<std::unique_ptr<Object>>& objects, bool enabled)
     {
+        // 場面を切り替えて捨てた BVH のうち、作り終わった物を片付けている
+        std::erase_if(m_DiscardedBuilds, [](std::future<BuildResult>& discarded)
+            {
+                return discarded.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+            });
         if (!enabled)
         {
             Bind(false);

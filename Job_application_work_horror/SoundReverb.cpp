@@ -16,13 +16,31 @@
 #include <xaudio2fx.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace
 {
-	// 反響のサブミックスボイスの入力（モノラル）と、リバーブのエフェクトの出力（ステレオ）のチャンネル数
-	constexpr UINT32 ReverbInputChannels = 1;
+	// 反響のサブミックスボイスの入力と、リバーブのエフェクトの出力のチャンネル数（どちらもステレオ）。
+	// 入力をモノラル（1）・出力をステレオ（2）にすると、XAudio2 のリバーブの出力の片方に初期化されていないメモリが混ざり、
+	// 起動するたびに違う値で、ときどき大きな「びーっ」という音が、何も鳴らしていないのに鳴り続けた（12回中4回。測ると inf や 9万）。
+	// 入力もステレオにすると、16回起動して一度も出なかった
+	constexpr UINT32 ReverbInputChannels = 2;
 	constexpr UINT32 ReverbOutputChannels = 2;
+	// 反響へ送る素材のチャンネル数の上限（効果音はモノラル、環境音はステレオ）
+	constexpr UINT32 MaxReverbSourceChannels = 2;
+
+	// 素材のどのチャンネルも、反響の左右へ同じ量で送っている（ステレオの素材は、左右を半分ずつ混ぜる）
+	void SetReverbSend(IXAudio2SourceVoice* voice, IXAudio2SubmixVoice* reverbVoice, UINT32 sourceChannels, float send)
+	{
+		if (voice == nullptr || reverbVoice == nullptr || sourceChannels == 0 || sourceChannels > MaxReverbSourceChannels)
+		{
+			return;
+		}
+		std::array<float, MaxReverbSourceChannels * ReverbInputChannels> matrix{};
+		matrix.fill(send / static_cast<float>(sourceChannels));
+		voice->SetOutputMatrix(reverbVoice, sourceChannels, ReverbInputChannels, matrix.data());
+	}
 	// 響き方を目標へ近づける速さ（1秒あたり）。部屋を出入りしたとき、約0.5秒で響きが変わる
 	constexpr float ReverbResponsePerSecond = 4.0f;
 	// エフェクトへ送り直す変化の大きさ（響きの長さの秒、最初の反射の遅れのミリ秒、部屋の大きさのフィート）
@@ -115,14 +133,8 @@ HRESULT Sound::CreateCueVoice(int index, IXAudio2SourceVoice*& voice)
 	{
 		return FAILED(hr) ? hr : E_FAIL;
 	}
-	// 今の響き方の量で反響へ送っている（ステレオの素材は、左右を半分ずつ混ぜてモノラルにしている）
-	const UINT32 channels = m_wfx[index].Format.nChannels;
-	const float level = m_ReverbCurrent.SendLevel * CueSendScale / static_cast<float>((std::max)(channels, 1u));
-	const float matrix[2] = { level, level };
-	if (channels <= std::size(matrix))
-	{
-		voice->SetOutputMatrix(m_pReverbVoice, channels, ReverbInputChannels, matrix);
-	}
+	// 今の響き方の量で反響へ送っている
+	SetReverbSend(voice, m_pReverbVoice, m_wfx[index].Format.nChannels, m_ReverbCurrent.SendLevel * CueSendScale);
 	return S_OK;
 }
 
@@ -169,13 +181,7 @@ void Sound::UpdateReverb(float deltaTime)
 		{
 			continue;
 		}
-		const UINT32 channels = m_wfx[index].Format.nChannels;
-		const float level = m_ReverbCurrent.SendLevel * CueSendScale / static_cast<float>((std::max)(channels, 1u));
-		const float matrix[2] = { level, level };
-		if (channels <= std::size(matrix))
-		{
-			voice->SetOutputMatrix(m_pReverbVoice, channels, ReverbInputChannels, matrix);
-		}
+		SetReverbSend(voice, m_pReverbVoice, m_wfx[index].Format.nChannels, m_ReverbCurrent.SendLevel * CueSendScale);
 	}
 }
 
@@ -183,15 +189,9 @@ void Sound::UpdateReverb(float deltaTime)
 // 壁の向こうの音は少し減らしている
 void Sound::ApplySpatialReverbSend(IXAudio2SourceVoice* voice, UINT32 sourceChannels, float distance, float occlusion) const
 {
-	if (m_pReverbVoice == nullptr || voice == nullptr || sourceChannels == 0 || sourceChannels > 2)
-	{
-		return;
-	}
 	const float farAmount = (std::min)((std::max)(distance, 0.0f) / SpatialFarDistance, 1.0f);
 	const float send = m_ReverbCurrent.SendLevel *
 		(SpatialNearSend + (SpatialFarSend - SpatialNearSend) * farAmount) *
 		(1.0f - OccludedSendReduction * (std::clamp)(occlusion, 0.0f, 1.0f));
-	const float level = send / static_cast<float>(sourceChannels);
-	const float matrix[2] = { level, level };
-	voice->SetOutputMatrix(m_pReverbVoice, sourceChannels, ReverbInputChannels, matrix);
+	SetReverbSend(voice, m_pReverbVoice, sourceChannels, send);
 }

@@ -77,6 +77,10 @@ namespace Effect
         // 毎フレーム、本描画の前に呼ぶ。形が変わっていれば別のスレッドで BVH を作り直し、できた BVH と今の色を GPU へ送り、
         // ピクセルシェーダーの t20〜t22 に設定している。enabled が false なら外して、シェーダーは部屋の形の反射に戻る
         void Update(const std::vector<std::unique_ptr<Object>>& objects, bool enabled);
+        // 場面を切り替えたとき（前の場面の物を消した後）に呼ぶ。前の場面の BVH を外し、物の記録を捨てている。
+        // 前の場面の BVH を作っている途中なら、終わるのを待たずに捨てる（できても使わない）。
+        // 呼ばないと、タイトルの後ろの森の BVH が1面の最初に映り、前の場面の物と同じ住所に作られた物を「動いた物」と取り違える
+        void Invalidate();
 
         // デバッグ画面に出す値：三角形の数・ノードの数・最後に作るのにかかった時間（ミリ秒）・作り直した回数・
         // このフレームの2段目の物の数
@@ -205,6 +209,8 @@ namespace Effect
         std::future<BuildResult> m_PendingBuild;
         uint64_t m_BuiltSignature = 0;
         uint64_t m_PendingSignature = 0;
+        // 場面を切り替えて捨てた、作っている途中の BVH（std::async の future は、捨てると終わるまで待つので、終わるまでここに置く）
+        std::vector<std::future<BuildResult>> m_DiscardedBuilds;
 
         uint32_t m_TriangleCount = 0;
         uint32_t m_NodeCount = 0;
