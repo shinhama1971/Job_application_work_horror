@@ -11,6 +11,9 @@
 #ifndef WATER_CAUSTICS_INCLUDED
 #define WATER_CAUSTICS_INCLUDED
 #include "renderingConfig.hlsli"
+// 懐中電灯と環境光（common.hlsl）と、懐中電灯の光の形（flashlightLighting.hlsli）。このファイルだけを開いても読めるように読み込んでいる
+#include "common.hlsl"
+#include "flashlightLighting.hlsli"
 
 // ノイズの関数（FastValueNoise・FastHash21）。読み込む側の順番に頼らず、この部品だけでも読めるようにしている
 #include "fastNoise.hlsli"

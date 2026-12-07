@@ -1,14 +1,19 @@
 // ============================================================================
 // シェーダーの部品: 目の慣れ（露出・暗順応・まぶしさ）を画面の色に掛ける処理。
 // 露出のシェーダー（exposurePS）と、恐怖でピントが奪われる画面効果（crtOverlayPS のぼかし）が、同じ見え方にするため共通で使う。
-// 読み込む側で、自動露出の結果のバッファ AutoExposureState（autoExposureCS.hlsl が書く）と、画面効果の定数（postProcessBuffer.hlsli）を
-// 用意しておくこと。
+// 自動露出の結果のバッファ AutoExposureState（autoExposureCS.hlsl が書く）は、ここで宣言している。画面効果の定数（postProcessBuffer.hlsli）も
+// 自分で読み込むので、このファイルだけを開いても読める。
 // ============================================================================
 
 #ifndef SIGNAL_LOST_EYE_ADAPTATION_HLSLI
 #define SIGNAL_LOST_EYE_ADAPTATION_HLSLI
 
+#include "renderingConfig.hlsli"
+#include "postProcessBuffer.hlsli"
 #include "computeDispatchConfig.hlsli"
+
+// 自動露出の結果（autoExposureCS.hlslが書いている）。[0]は慣れた明るさ、[1]は露出の倍率
+StructuredBuffer<float> AutoExposureState : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_AUTO_EXPOSURE_TEXTURE_SLOT));
 
 // 驚かせる演出のフラッシュで露出を上げる量
 static const float HORROR_PULSE_EXPOSURE_GAIN = 0.08f;

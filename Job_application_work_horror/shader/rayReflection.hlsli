@@ -8,11 +8,18 @@
 //   床を見下ろしているときの真上の照明や、鏡に映る自分の後ろの壁のように、画面の外にある物も正しい位置に映る。
 // ・当たった天井・壁・床は、点光源と懐中電灯で簡単に照らし、照明の器具そのものは、光線が光源のそばを通った分だけ光らせている。
 // common.hlsl・flashlightLighting.hlsli・waterCaustics.hlsli・roomOcclusion.hlsli・horrorGrade.hlsli・horrorMist.hlsli の後に読み込んでいる。
-// サンプラー g_SamplerState（s0）は、読み込む側で用意している。
+// このファイルだけを開いても読めるよう、それらとサンプラー g_SamplerState（s0）を自分でも読み込んでいる（どれも二重には読まない）。
 // ============================================================================
 #ifndef RAY_REFLECTION_INCLUDED
 #define RAY_REFLECTION_INCLUDED
 #include "renderingConfig.hlsli"
+#include "common.hlsl"
+#include "samplerState.hlsli"
+#include "flashlightLighting.hlsli"
+#include "waterCaustics.hlsli"
+#include "roomOcclusion.hlsli"
+#include "horrorGrade.hlsli"
+#include "horrorMist.hlsli"
 
 // ノイズの関数（FastValueNoise・FastHash21）。読み込む側の順番に頼らず、この部品だけでも読めるようにしている
 #include "fastNoise.hlsli"

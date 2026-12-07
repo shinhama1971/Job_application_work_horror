@@ -16,6 +16,8 @@ float3 GetMistEyePosition() { return EyeTime.xyz; }
 // 見えない影の人影が光を遮る割合（床や壁の影と同じ計算。霧の中の光の筋にも、人の形の暗い切れ目ができる）
 // プレイヤーの体の影は、霧の中の光の筋には付けない（体の値はこの定数バッファにないため）
 #define FIGURE_SHADOW_WITHOUT_PLAYER_BODY
+// UnseenFigure と GetMistEyePosition は上で用意したので、figureShadow.hlsli に面を描く側の部品を読ませない
+#define SIGNAL_LOST_FIGURE_SHADOW_OWN_INPUTS
 #include "figureShadow.hlsli"
 #define CausticTime EyeTime.w
 // 半分の解像度で計算しているので、画素ごとに調べる位置をずらす（ノイズ）代わりに、調べる点を増やしてなめらかにしている。

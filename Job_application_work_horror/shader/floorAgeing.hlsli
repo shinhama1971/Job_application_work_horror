@@ -5,6 +5,13 @@
 #ifndef SIGNAL_LOST_FLOORAGEING_HLSLI
 #define SIGNAL_LOST_FLOORAGEING_HLSLI
 
+// 壁と床の古さ（common.hlsl の b7）、ノイズ、床の乱数（wetFloorInputs.hlsli の ValueNoise）、壁までの距離（roomOcclusion.hlsli）。
+// このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "common.hlsl"
+#include "fastNoise.hlsli"
+#include "wetFloorInputs.hlsli"
+#include "roomOcclusion.hlsli"
+
 // ----------------------------------------------------------------------------
 // 床の古さ（1面と2面）。壁の古さと同じ WallWeathering で有効になり、0の面では何もしない。
 // コンクリートの床版の目地・ひびを凹凸として、油や水の染み・物を引きずった跡・壁際の埃を色として描いている。

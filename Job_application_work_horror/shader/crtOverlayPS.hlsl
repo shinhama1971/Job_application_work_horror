@@ -16,14 +16,9 @@ struct PS_IN
 #include "renderingConfig.hlsli"
 #include "fastNoise.hlsli"
 
-// 描いた画面（t0）とサンプラー（s0）
-Texture2D SceneTexture : register(t0);
-// 残像に使う、少し前に写し取って止めておいた画面（PostProcess の m_EchoTexture）
-Texture2D EchoTexture : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_CRT_ECHO_TEXTURE_SLOT));
-SamplerState LinearSampler : register(s0);
-// 深度プリパスの深度（恐怖でピントが奪われる効果）と、自動露出の結果（ぼかした景色に、露出と同じ目の慣れを掛けるため）
-Texture2D<float> DepthTexture : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_CRT_DEPTH_TEXTURE_SLOT));
-StructuredBuffer<float> AutoExposureState : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_AUTO_EXPOSURE_TEXTURE_SLOT));
+// 描いた画面・残像の画面・深度とサンプラー（部品の crtOverlayParts.hlsli からも読むので、別のファイルにしている）
+#include "crtOverlayInputs.hlsli"
+// 目の慣れ（ぼかした景色に、露出と同じ目の慣れを掛けるため。自動露出の結果のバッファ AutoExposureState も、この部品が宣言している）
 #include "eyeAdaptation.hlsli"
 
 #include "crtOverlayParts.hlsli"

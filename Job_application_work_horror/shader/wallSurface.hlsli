@@ -5,6 +5,13 @@
 #ifndef SIGNAL_LOST_WALLSURFACE_HLSLI
 #define SIGNAL_LOST_WALLSURFACE_HLSLI
 
+// 壁の古さ（common.hlsl の b7）、ノイズ、画素の大きさの下限（litTextureShared.hlsli の MIN_PIXEL_FOOTPRINT）。
+// このファイルだけを開いても読めるように読み込んでいる（二重には読まない。litTextureShared.hlsli はこのファイルを読み込む側なので、
+// 壁のシェーダーから読むときは、ここに来た時点で読み込み済み）
+#include "common.hlsl"
+#include "fastNoise.hlsli"
+#include "litTextureShared.hlsli"
+
 // 壁の汚れの量（0〜1）を計算している：床際の湿り、大きな染み、上から垂れた跡、細かい埃
 // 床に近い湿りと染み・雨だれ・埃を別々に混ぜ、壁の汚れに高さの差を付ける。
 static const float WALL_DAMP_HEIGHT_DECAY = 0.060f;

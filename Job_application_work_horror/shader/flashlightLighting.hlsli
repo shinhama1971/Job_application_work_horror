@@ -5,6 +5,8 @@
 #ifndef FLASHLIGHT_LIGHTING_INCLUDED
 #define FLASHLIGHT_LIGHTING_INCLUDED
 
+// 懐中電灯と環境光（Light。common.hlsl の b3）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "common.hlsl"
 // ノイズの関数（FastValueNoise・FastHash21）。読み込む側の順番に頼らず、この部品だけでも読めるようにしている
 #include "fastNoise.hlsli"
 

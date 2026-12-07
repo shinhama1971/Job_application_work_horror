@@ -12,6 +12,8 @@
 #ifndef HORROR_GRADE_INCLUDED
 #define HORROR_GRADE_INCLUDED
 #include "renderingConfig.hlsli"
+// 霧の倍率（common.hlsl の b7）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "common.hlsl"
 
 // 2面の周回が一番深いとき、とても暗い所をさらに沈める割合
 static const float LOOP_DEPTH_EXTRA_BLACK_CRUSH = 0.12f;

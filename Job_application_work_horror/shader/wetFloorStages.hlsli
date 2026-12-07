@@ -7,6 +7,31 @@
 #ifndef SIGNAL_LOST_WET_FLOOR_STAGES_HLSLI
 #define SIGNAL_LOST_WET_FLOOR_STAGES_HLSLI
 
+// 使う部品を、wetFloorPS.hlsl と同じ順に読み込んでいる（どれも二重に読み込まない作りなので、床のシェーダーから読むときは何も増えない）。
+// このファイルだけを開いたときも、Visual Studio の IntelliSense が名前を見つけられるようにするため
+#include "common.hlsl"
+#include "wetFloorInputs.hlsli"
+#include "flashlightShadow.hlsli"
+#include "pointShadow.hlsli"
+#include "fastNoise.hlsli"
+#include "puddleMask.hlsli"
+#include "flashlightLighting.hlsli"
+#include "waterCaustics.hlsli"
+#include "roomOcclusion.hlsli"
+#include "echoPulse.hlsli"
+#include "screenAmbientOcclusion.hlsli"
+#include "surfaceDetail.hlsli"
+#include "wetFootprints.hlsli"
+#include "floorAgeing.hlsli"
+#include "horrorGrade.hlsli"
+#include "horrorMist.hlsli"
+#include "figureShadow.hlsli"
+#include "rayReflection.hlsli"
+#include "figureVolume.hlsli"
+#include "puddleReflection.hlsli"
+#include "waterDrips.hlsli"
+#include "wetFloorMaterialSettings.hlsli"
+
 // 床の材質：素材の画像を湿った灰色のコンクリートに寄せ、1面では目地・ひびの色と凹凸を足している。
 // color に色を掛け、目地とひびの凹凸を入れた法線を返す（古さのない面では元の法線のまま）
 float3 ApplyFloorMaterial(LIT_PS_IN input, inout float4 color)

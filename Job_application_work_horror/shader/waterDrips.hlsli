@@ -5,6 +5,11 @@
 #ifndef SIGNAL_LOST_WATERDRIPS_HLSLI
 #define SIGNAL_LOST_WATERDRIPS_HLSLI
 
+// 床の乱数（Hash21）と濡れた床の定数（wetFloorInputs.hlsli）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "common.hlsl"
+#include "fastNoise.hlsli"
+#include "wetFloorInputs.hlsli"
+
 // 2次元の値から、0〜1の乱数を2つ作っている
 // GroundWaterEffects.cpp の Hash22OffsetA/B と同じ2組のずらしを使う。
 static const float2 WATER_HASH22_OFFSET_A = float2(17.3f, 41.7f);

@@ -5,8 +5,9 @@
 #include "common.hlsl"
 #include "renderingConfig.hlsli"
 
-// 床のテクスチャとサンプラー（t0・s0）、濡れた床の定数バッファ（b10）、定数の印のしきい値（FLOOR_FLAG_THRESHOLD）。
-// 部品（puddleReflection.hlsli など）からも読むので、別のファイルにしている
+// 床のテクスチャとサンプラー（t0・s0）、濡れた床の定数バッファ（b10）、定数の印のしきい値（FLOOR_FLAG_THRESHOLD）、
+// 水面の細かさの値、頂点シェーダーから受け取る値（LIT_PS_IN）、水滴の輪とノイズの乱数（Hash21・ValueNoise）。
+// 部品（puddleReflection.hlsli・wetFloorStages.hlsli・waterDrips.hlsli など）からも読むので、別のファイルにしている
 #include "wetFloorInputs.hlsli"
 #include "flashlightShadow.hlsli"
 #include "pointShadow.hlsli"
@@ -14,64 +15,17 @@
 // 反射の方式の比較で使うキューブマップ（t7、ReflectionProbe）。SSRの画面と深度（t4・t8）は rayReflection.hlsli で読んでいる
 TextureCube g_ReflectionProbe : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_REFLECTION_PROBE_TEXTURE_SLOT));
 
-// 水たまりのメッシュの細かさ（Ground::WaterLevel と同じ値）。メッシュ1つの中では一定なので、分岐は画素ごとにばらつかない
-#define WATER_LEVEL_DRY_FLOOR SIGNAL_LOST_WATER_LEVEL_DRY_FLOOR
-#define WATER_LEVEL_MIDDLE SIGNAL_LOST_WATER_LEVEL_MIDDLE
-#define WATER_LEVEL_NEAR SIGNAL_LOST_WATER_LEVEL_NEAR
 // 水たまりの表示（デバッグ）：メッシュの細かさの色（近い = 緑、中くらい = 黄、遠い = 赤）と、濃さの塗り方（最低＋幅）
 #define DEBUG_PUDDLE_NEAR_COLOR float3(0.25f, 1.0f, 0.30f)
 #define DEBUG_PUDDLE_MIDDLE_COLOR float3(1.0f, 0.85f, 0.20f)
 #define DEBUG_PUDDLE_FAR_COLOR float3(1.0f, 0.30f, 0.25f)
 #define DEBUG_PUDDLE_BASE 0.10f
 #define DEBUG_PUDDLE_RANGE 0.90f
-// 床の画像を読むときの Mip のずらし（草のような細かい模様を弱める）
-#define FLOOR_TEXTURE_MIP_BIAS 1.15f
-// 0で割らないための下限、懐中電灯が届いているとみなす下限、部屋の遮りを懐中電灯に効かせる割合
-#define FLOOR_MIN_DIVISOR 0.001f
-#define FLOOR_MIN_BEAM 0.001f
+// 部屋の遮りを懐中電灯に効かせる割合
 #define FLOOR_FLASHLIGHT_ROOM_OCCLUSION 0.4f
 // 遠くの波の輪の光（波の傾きに掛ける強さ）と、水たまりで直射光の光沢を抑える割合
 #define PUDDLE_WAVE_GLINT_SLOPE_GAIN 3.0f
 #define PUDDLE_SPECULAR_SCALE 0.58f
-
-// 頂点シェーダー（litTextureVS）から受け取る値（影と反射の座標も使っている）
-struct LIT_PS_IN
-{
-    float4 pos : SV_POSITION;
-    float4 col : COLOR0;
-    float2 tex : TEXCOORD0;
-    float depth : TEXCOORD1;
-    float3 viewPos : TEXCOORD2;
-    float3 viewNormal : TEXCOORD3;
-    float3 worldPos : TEXCOORD4;
-    float3 worldNormal : TEXCOORD5;
-    float4 shadowPos : TEXCOORD6;
-};
-
-
-// 2次元の値から0〜1の疑似乱数を作っている（水滴の輪とノイズに使う。水たまりの位置は PuddleCells の表で決めている）
-// GroundWaterEffects.cpp の Hash21FrequencyX/Y と HashAmplitude に対応する係数。
-static const float2 WATER_HASH21_FREQUENCY = float2(127.1f, 311.7f);
-static const float WATER_HASH21_AMPLITUDE = 43758.5453f;
-
-float Hash21(float2 value)
-{
-    return frac(sin(dot(value, WATER_HASH21_FREQUENCY)) * WATER_HASH21_AMPLITUDE);
-}
-
-// 格子の4隅の乱数を、なめらかに補間した値のノイズ
-float ValueNoise(float2 value)
-{
-    const float2 cell = floor(value);
-    float2 blend = frac(value);
-    blend = blend * blend * (3.0f - 2.0f * blend);
-
-    const float a = Hash21(cell);
-    const float b = Hash21(cell + float2(1.0f, 0.0f));
-    const float c = Hash21(cell + float2(0.0f, 1.0f));
-    const float d = Hash21(cell + float2(1.0f, 1.0f));
-    return lerp(lerp(a, b, blend.x), lerp(c, d, blend.x), blend.y);
-}
 
 #include "fastNoise.hlsli"
 #include "puddleMask.hlsli"

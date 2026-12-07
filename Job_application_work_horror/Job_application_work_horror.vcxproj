@@ -562,6 +562,9 @@
     <ClInclude Include="shader\eyeAdaptation.hlsli" />
     <ClInclude Include="shader\puddleReflection.hlsli" />
     <ClInclude Include="shader\wetFloorInputs.hlsli" />
+    <ClInclude Include="shader\samplerState.hlsli" />
+    <ClInclude Include="shader\litTextureShared.hlsli" />
+    <ClInclude Include="shader\crtOverlayInputs.hlsli" />
     <ClInclude Include="shader\waterDrips.hlsli" />
     <ClInclude Include="shader\corridorFloodWaveConfig.hlsli" />
     <ClInclude Include="shader\corridorFloodWave.hlsli" />

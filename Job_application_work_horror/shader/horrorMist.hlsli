@@ -11,6 +11,11 @@
 #ifndef HORROR_MIST_INCLUDED
 #define HORROR_MIST_INCLUDED
 #include "renderingConfig.hlsli"
+// 懐中電灯と環境光・点光源の一覧（common.hlsl）、懐中電灯の光の形（flashlightLighting.hlsli）、プレイヤーのビュー行列と時間（waterCaustics.hlsli）。
+// このファイルだけを開いても読めるように読み込んでいる（どれも二重には読まない）
+#include "common.hlsl"
+#include "flashlightLighting.hlsli"
+#include "waterCaustics.hlsli"
 
 // ノイズの関数（FastValueNoise・FastHash21）。読み込む側の順番に頼らず、この部品だけでも読めるようにしている
 #include "fastNoise.hlsli"

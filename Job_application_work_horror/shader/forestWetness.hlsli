@@ -10,6 +10,8 @@
 #ifndef FOREST_WETNESS_INCLUDED
 #define FOREST_WETNESS_INCLUDED
 
+// 雨の強さ（RainWetness。common.hlsl の b7）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "common.hlsl"
 // ノイズの関数（FastValueNoise・FastHash21）。読み込む側の順番に頼らず、この部品だけでも読めるようにしている
 #include "fastNoise.hlsli"
 

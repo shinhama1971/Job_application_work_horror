@@ -9,6 +9,9 @@
 
 #include "postProcessBuffer.hlsli"
 #include "renderingConfig.hlsli"
+// 描いた画面とサンプラー（crtOverlayInputs.hlsli）と目の慣れ（eyeAdaptation.hlsli）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "crtOverlayInputs.hlsli"
+#include "eyeAdaptation.hlsli"
 #include "fastNoise.hlsli"
 
 // 粒状のノイズには、三角関数を使わない FastHash21 を共用する。

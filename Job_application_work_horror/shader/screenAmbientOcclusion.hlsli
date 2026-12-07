@@ -6,6 +6,8 @@
 #ifndef SCREEN_AMBIENT_OCCLUSION_INCLUDED
 #define SCREEN_AMBIENT_OCCLUSION_INCLUDED
 #include "renderingConfig.hlsli"
+// 使うかの印（ScreenAmbientOcclusionEnabled。common.hlsl）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "common.hlsl"
 
 // x = 環境遮蔽（1 = 遮る物なし、0 = 完全に囲まれている）、y = 天井の照明の接触影（1 = 影なし）。
 // 描く範囲の縦横半分の大きさで、描く範囲の左上が(0, 0)（ambientOcclusionCS.hlsl）

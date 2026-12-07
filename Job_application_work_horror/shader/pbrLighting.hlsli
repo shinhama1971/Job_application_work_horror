@@ -11,6 +11,9 @@
 #ifndef PBR_LIGHTING_INCLUDED
 #define PBR_LIGHTING_INCLUDED
 #include "renderingConfig.hlsli"
+// マテリアル（common.hlsl）とサンプラー（s0）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "common.hlsl"
+#include "samplerState.hlsli"
 
 // ノイズの関数（FastValueNoise・FastHash21）。読み込む側の順番に頼らず、この部品だけでも読めるようにしている
 #include "fastNoise.hlsli"
