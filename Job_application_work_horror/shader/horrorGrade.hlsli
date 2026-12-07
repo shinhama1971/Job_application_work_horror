@@ -101,6 +101,16 @@ float3 GetHorrorFogColor(float3 ambient, float loopDepth)
     return lerp(darkness, FOG_DEEP_LOOP_TINT, saturate(loopDepth));
 }
 
+// デバッグ画面で調整する霧の倍率（common.hlsl の b7。1 で本編と同じ、0 で消す）。
+// b7 を別の値に借りているシェーダー（稲光の人影）は、読み込む前に SIGNAL_LOST_NO_FOG_TUNING を定義して、倍率を 1 のままにする
+#if defined(SIGNAL_LOST_NO_FOG_TUNING)
+#define HORROR_DISTANCE_FOG_SCALE 1.0f
+#define HORROR_HEIGHT_FOG_SCALE 1.0f
+#else
+#define HORROR_DISTANCE_FOG_SCALE DistanceFogScale
+#define HORROR_HEIGHT_FOG_SCALE HeightFogScale
+#endif
+
 // 距離の霧の濃さ（0〜1）：110〜390の間で濃くなる。周回が深いほど、近くから始まり、濃くなっている
 float GetHorrorDistanceFog(float distanceFromCamera, float loopDepth)
 {
@@ -109,8 +119,10 @@ float GetHorrorDistanceFog(float distanceFromCamera, float loopDepth)
     return 0.0f;
 #endif
     const float depth = saturate(loopDepth);
-    return smoothstep(DISTANCE_FOG_START - depth * DISTANCE_FOG_LOOP_START_SHIFT, DISTANCE_FOG_FULL - depth * DISTANCE_FOG_LOOP_FULL_SHIFT, distanceFromCamera) *
+    const float fog = smoothstep(DISTANCE_FOG_START - depth * DISTANCE_FOG_LOOP_START_SHIFT, DISTANCE_FOG_FULL - depth * DISTANCE_FOG_LOOP_FULL_SHIFT, distanceFromCamera) *
         (DISTANCE_FOG_BASE_STRENGTH + depth * DISTANCE_FOG_LOOP_STRENGTH_GAIN);
+    // 倍率を上げても 1 を超えない（霧の色との混ぜ方が逆向きにならない）ようにしている
+    return saturate(fog * HORROR_DISTANCE_FOG_SCALE);
 }
 
 // 床の近くの霧の濃さに掛ける倍率（周回が深いほど、足元に霧が溜まる）
@@ -120,7 +132,7 @@ float GetHorrorHeightFogScale(float loopDepth)
     // 【実験】霧を消しているときは、床の近くの霧の濃さに 0 を掛けて消す
     return 0.0f;
 #endif
-    return 1.0f + saturate(loopDepth) * HEIGHT_FOG_LOOP_STRENGTH_GAIN;
+    return (1.0f + saturate(loopDepth) * HEIGHT_FOG_LOOP_STRENGTH_GAIN) * HORROR_HEIGHT_FOG_SCALE;
 }
 
 // 壁と床で同じ高さ・距離に霧を置く。濃度の揺れと霧全体の強さは個別に調整できる。

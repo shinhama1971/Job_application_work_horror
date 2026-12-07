@@ -1268,6 +1268,9 @@
     <ClInclude Include="shader\puddleReflection.hlsli">
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>
+    <ClInclude Include="shader\wetFloorInputs.hlsli">
+      <Filter>リソース ファイル\Shader\Include</Filter>
+    </ClInclude>
     <ClInclude Include="shader\waterDrips.hlsli">
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>

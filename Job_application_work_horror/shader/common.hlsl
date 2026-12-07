@@ -3,6 +3,10 @@
 // 定数バッファのスロットと入出力の形は、CPU側の定義（Renderer.hなど）と一致させている。
 // ============================================================================
 
+// 二重に読み込まない（部品のファイル（puddleReflection.hlsli など）も、単独で開いて読めるようにこれを読み込むため）
+#ifndef SIGNAL_LOST_COMMON_HLSL
+#define SIGNAL_LOST_COMMON_HLSL
+
 #include "renderingConfig.hlsli"
 
 // ワールド・ビュー・射影の行列（b0〜b2。Renderer::SetWorldMatrixなどが転置して送っている）
@@ -74,6 +78,12 @@ cbuffer DebugViewBuffer : register(SIGNAL_LOST_CBUFFER_REGISTER(SIGNAL_LOST_DEBU
     float RainTime;
     // 1面の部屋の腐り具合（0〜1。Renderer::SetRoomDecay）。周回ごとに進み、壁のカビ・垂れ跡・血の跡・水の跡が広がる（wallSurface.hlsli）
     float RoomDecay;
+    // 霧の倍率（1 で本編と同じ、0 で消す。Renderer::SetFogTuning。デバッグ画面の「技術の比較」で調整する）：
+    // 距離の霧・床の近くの霧（horrorGrade.hlsli）、流れるもや・照明から落ちる光の筋（horrorMist.hlsli）
+    float DistanceFogScale;
+    float HeightFogScale;
+    float MistScale;
+    float LightShaftScale;
 };
 
 // 懐中電灯と環境光の定数バッファ（b3）
@@ -275,3 +285,5 @@ float4 GetFullbrightColor(float3 baseColor, float3 viewNormal, float3 viewPositi
     const float facing = abs(dot(normalize(viewNormal), normalize(-viewPosition)));
     return float4(GetFullbrightSurfaceColor(baseColor, facing) + Material.Emission.rgb, 1.0f);
 }
+
+#endif

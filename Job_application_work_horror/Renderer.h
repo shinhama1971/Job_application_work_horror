@@ -91,9 +91,15 @@ struct DEBUG_VIEW_BUFFER
     float RainTime;
     // 1面の部屋の腐り具合（0〜1）。周回ごとに進み、壁のカビ・垂れ跡・血の跡・水の跡が広がる（shader/wallSurface.hlsli）
     float RoomDecay;
+	// 霧の倍率（1 で本編と同じ、0 で消す）：距離の霧・床の近くの霧・流れるもや・照明から落ちる光の筋。
+	// デバッグ画面の「技術の比較」で、霧を消して反射の映り込みを見比べたり、濃さを調整したりする（Renderer::SetFogTuning）
+	float DistanceFogScale;
+	float HeightFogScale;
+	float MistScale;
+	float LightShaftScale;
 };
 
-static_assert(sizeof(DEBUG_VIEW_BUFFER) == 32, "Debug view buffer must be 32 bytes");
+static_assert(sizeof(DEBUG_VIEW_BUFFER) == 48, "Debug view buffer must be 48 bytes");
 
 // デバッグ表示の番号（DEBUG_VIEW_BUFFER::Mode。shader/common.hlsl の DEBUG_VIEW_* と DebugUI の並びと同じ）
 namespace ShaderDebugView
@@ -372,6 +378,8 @@ public:
 	static void SetLoopDepth(float depth);
 	// 1面の部屋の腐り具合（0〜1）を設定している（変わらなければ送り直さない）
 	static void SetRoomDecay(float decay);
+	// 霧の倍率（0〜、1 で本編と同じ）を設定している：距離の霧・床の近くの霧・流れるもや・光の筋（変わらなければ送り直さない）
+	static void SetFogTuning(float distanceFog, float heightFog, float mist, float lightShafts);
 	// 外の森の雨で岩・樹皮・研究所の外壁が濡れる強さ（0〜1）と、水の筋を流す時間（秒）を設定している。0なら濡らさない
 	static void SetRainWetness(float wetness, float time);
 	// 部屋の角の暗がりに使う壁の形と、床・天井の高さを設定している。boxCount が0なら暗がりを付けない。

@@ -463,6 +463,7 @@ Debug構成では ImGui の Shader debug view で「Light tiles」を選ぶと�
 - DDGI：使う・使わない（`Debug::UI::IsGlobalIlluminationEnabled`）と、間接光の強さ（`GetGlobalIlluminationIntensity`。`GameRendering.cpp` が `DDGIVolume::SetIndirectIntensity` へ渡し、`DDGIParameters` の空いていた余白 `IndirectIntensity` で `ddgiApplyCS.hlsl` が間接光に掛ける）。
 - トーンマッピング：ACES・Reinhard・以前の曲線・なし（`PostProcess::SetToneMapMode`）と自動露出。`toneMapPS.hlsl` と同じ式で、灰色の明るさの曲線を ImGui の線で描く。
 - 懐中電灯の影（PCSS・硬い影・なし）と水たまりの反射（レイ反射・SSR・キューブマップ・なし）：`Tools::TechDemo::SetShadowModeOverride`・`SetReflectionMethodOverride` で切り替える。`ShadowMap` は `TechDemo::GetShadowMode()` を読む。撮影・計測の `--reflection` は、デバッグ画面より優先する。
+- 霧（12月7日）：「霧を使う」と、距離の霧・床の近くの霧・流れるもや・光の筋の倍率（0〜3、1 が本編）。`Debug::UI::ApplyTuning` が `Renderer::SetFogTuning` へ渡し、b7 の `DEBUG_VIEW_BUFFER`（32 → 48バイト）の `DistanceFogScale`・`HeightFogScale`・`MistScale`・`LightShaftScale` に入れる（変わったときだけ送る）。`horrorGrade.hlsli` の `GetHorrorDistanceFog`（掛けた後に 0〜1 に収める）と `GetHorrorHeightFogScale`、`horrorMist.hlsli` の `ApplyHorrorMist`（霧の量）と `GetLightShafts`（`GetLightShaftsUnscaled` を包む）が掛ける。b7 を別の値に借りる `lightningFigurePS.hlsl` は、読み込む前に `SIGNAL_LOST_NO_FOG_TUNING` を定義して倍率を 1 にする（同じ b7 の2つの定数バッファを同時に使うとコンパイルできないため）。コンパイル時のスイッチ `SIGNAL_LOST_FOG_ENABLED` はそのまま残している。
 - それぞれの横に、その段階の GPU の時間（`GpuTimer`）を出す。その場面で動いていなければ「この場面では動いていない」と出す。
 - 説明を日本語で出すため、`Debug::UI::Init` で Windows の日本語のフォント（メイリオ・游ゴシック・MS ゴシックの順に探す）を読む。見つからなければ ImGui の標準のフォントのまま。
 - Release 版では何も変わらない（強さは1、方式は既定）。
@@ -495,6 +496,7 @@ Debug構成では ImGui の Shader debug view で「Light tiles」を選ぶと�
   - 2面の処理：周回と時計・偽の扉は `Stage2SceneLoop.cpp`、足音で迫る影とロッカーは `Stage2SceneThreat.cpp`、信号盤は `Stage2ScenePuzzles.cpp`、毎フレームの進行（時間・進む先の明滅・異変・ロッカー・充電器・証拠品・確認パネル）は `Stage2SceneProgress.cpp`。
   - 描画の土台：床の水たまり・雨漏り・浸水した範囲のメッシュは `GroundWaterSurfaces.cpp`（床本体は `Ground.cpp`）、描画の状態・定数バッファ・描画先の作成は `RendererPipeline.cpp`（デバイスと毎フレームの処理は `Renderer.cpp`）、ブルームと自動露出は `PostProcessBloom.cpp`（画面効果の本体は `PostProcess.cpp`）、監視カメラの映像の描画と異変は `StageSurveillanceFeeds.cpp`。
   - シェーダー：`litTexturePS.hlsl` の壁と天井の表面（汚れ・古さ・凹凸・水の筋）は `wallSurface.hlsli`、`wetFloorPS.hlsl` の床の古さ・水たまりの反射・水滴の輪は `floorAgeing.hlsli`・`puddleReflection.hlsli`・`waterDrips.hlsli`。`crtOverlayPS.hlsl` の画面効果の値と小さな関数は `crtOverlayParts.hlsli`。`wetFloorPS.hlsl` の main は、床の材質・水たまりの範囲・波の法線・天井の照明・懐中電灯を `wetFloorStages.hlsli` の関数に、`litTexturePS.hlsl` の main は、壁に残る水の跡・天井の照明・懐中電灯を `litTextureStages.hlsli` の関数に分けている（命令の数は分ける前と同じ）。元の場所で読み込んでいるので、コンパイル結果は分ける前と同じです。
+  - 単独で開ける部品（12月7日）：`puddleReflection.hlsli` は、使う部品（`common.hlsl`・`wetFloorInputs.hlsli`・`fastNoise.hlsli`・`flashlightLighting.hlsli`・`waterCaustics.hlsli`・`roomOcclusion.hlsli`・`horrorGrade.hlsli`・`horrorMist.hlsli`・`figureShadow.hlsli`・`rayReflection.hlsli`・`figureVolume.hlsli`）を `wetFloorPS.hlsl` と同じ順に自分で読み込む。床のテクスチャとサンプラー（t0・s0）、濡れた床の定数バッファ（b10 の `WetFloorBuffer`）、`FLOOR_FLAG_THRESHOLD` は `wetFloorPS.hlsl` から `wetFloorInputs.hlsli` へ移した。`common.hlsl` には二重読み込みの防ぎ（`SIGNAL_LOST_COMMON_HLSL`）を足した。これで、このファイルだけを開いても Visual Studio の IntelliSense が「宣言されていません」を出さない。床のシェーダーから読むときは、どれもすでに読み込んだ後なので何も増えない（60個の .cso のうち59個はバイト単位で同じ、`wetFloorPS.cso` は命令が同じで、定数バッファの宣言の順番だけが違う）。
 
 ## 検証
 

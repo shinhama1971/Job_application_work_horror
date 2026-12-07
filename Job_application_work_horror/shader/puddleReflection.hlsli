@@ -5,6 +5,20 @@
 #ifndef SIGNAL_LOST_PUDDLEREFLECTION_HLSLI
 #define SIGNAL_LOST_PUDDLEREFLECTION_HLSLI
 
+// 使う部品を、wetFloorPS.hlsl と同じ順に読み込んでいる（どれも二重に読み込まない作りなので、床のシェーダーから読むときは何も増えない）。
+// このファイルだけを開いたときも、Visual Studio の IntelliSense が名前（LeakInfo・Light・GetMistEyePosition など）を見つけられるようにするため
+#include "common.hlsl"
+#include "wetFloorInputs.hlsli"
+#include "fastNoise.hlsli"
+#include "flashlightLighting.hlsli"
+#include "waterCaustics.hlsli"
+#include "roomOcclusion.hlsli"
+#include "horrorGrade.hlsli"
+#include "horrorMist.hlsli"
+#include "figureShadow.hlsli"
+#include "rayReflection.hlsli"
+#include "figureVolume.hlsli"
+
 // 2面の「水たまり」の異変の人影（PuddleFigure。xyz = 足もと、w = 見え方）が、反射の光線をどれだけ遮るか（0〜1）を返している。
 // 人影のモデルと同じ形の距離場に光線を通し（figureVolume.hlsli）、形に一番近づいた距離から、輪郭のぼけた影の濃さを求めている。
 // 人影は目の方を向き、頭が足もとから36の高さになる大きさにしている（PuddleReflectionAnomaly::FigureHeadHeight と合わせている）。

@@ -97,6 +97,8 @@ float3 ApplyHorrorMist(float3 color, float3 worldPosition, float3 viewPosition, 
     amount *= MIST_NOISE_BASE_DENSITY + broad * MIST_BROAD_NOISE_WEIGHT + wisps * MIST_WISP_NOISE_WEIGHT;
     // 2面の周回が進むほど、霧を濃くしている（LoopDepth。common.hlsl の b7）
     amount *= 1.0f + saturate(LoopDepth) * MIST_LOOP_DENSITY_GAIN;
+    // デバッグ画面で調整する流れるもやの倍率（MistScale。common.hlsl の b7。1 で本編と同じ、0 で消す）
+    amount *= MistScale;
     const float mist = saturate(1.0f - exp(-amount));
 
     // 霧の色：懐中電灯の外は闇に近い暗い灰緑。円錐の中は、懐中電灯の光を散らして白く浮かぶ（遠いほど光が届かない）
@@ -134,7 +136,8 @@ float3 ApplyHorrorMist(float3 color, float3 worldPosition, float3 viewPosition, 
 #define MIST_IGN_DIRECTION float2(0.06711056f, 0.00583715f)
 
 Texture2D<float4> g_HalfLightShafts : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_LIGHT_SHAFT_TEXTURE_SLOT));
-float3 GetLightShafts(float3 worldPosition, uint lightListOffset, uint lightCount, float2 pixelPosition)
+// 光の筋の明るさ（倍率を掛ける前。下の GetLightShafts から呼ぶ）
+float3 GetLightShaftsUnscaled(float3 worldPosition, uint lightListOffset, uint lightCount, float2 pixelPosition)
 {
     const float3 eye = GetMistEyePosition();
     // 低設定では積分も復元も実行しない。0は別視点用の従来計算。
@@ -211,6 +214,12 @@ float3 GetLightShafts(float3 worldPosition, uint lightListOffset, uint lightCoun
     // 光源の真下を長く見通したときに白く飛ばないよう、明るいほど伸びを抑えている（上限はおよそ0.35）
     const float3 shaft = scattered * LIGHT_SHAFT_DENSITY;
     return shaft / (1.0f + shaft * LIGHT_SHAFT_COMPRESSION);
+}
+
+// 天井の照明などから落ちる光の筋に、デバッグ画面で調整する倍率（LightShaftScale。common.hlsl の b7。1 で本編と同じ、0 で消す）を掛けている
+float3 GetLightShafts(float3 worldPosition, uint lightListOffset, uint lightCount, float2 pixelPosition)
+{
+    return GetLightShaftsUnscaled(worldPosition, lightListOffset, lightCount, pixelPosition) * LightShaftScale;
 }
 
 #endif

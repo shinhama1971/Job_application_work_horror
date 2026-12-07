@@ -71,6 +71,26 @@ void Renderer::SetRoomDecay(float decay)
 	UploadDebugViewBuffer();
 }
 
+// 霧の倍率（距離の霧・床の近くの霧・流れるもや・光の筋）を設定している。負の値は0にし、変わらなければ送り直さない
+void Renderer::SetFogTuning(float distanceFog, float heightFog, float mist, float lightShafts)
+{
+	const auto nonNegative = [](float value) { return value < 0.0f ? 0.0f : value; };
+	const float distanceScale = nonNegative(distanceFog);
+	const float heightScale = nonNegative(heightFog);
+	const float mistScale = nonNegative(mist);
+	const float shaftScale = nonNegative(lightShafts);
+	if (distanceScale == m_DebugView.DistanceFogScale && heightScale == m_DebugView.HeightFogScale &&
+		mistScale == m_DebugView.MistScale && shaftScale == m_DebugView.LightShaftScale)
+	{
+		return;
+	}
+	m_DebugView.DistanceFogScale = distanceScale;
+	m_DebugView.HeightFogScale = heightScale;
+	m_DebugView.MistScale = mistScale;
+	m_DebugView.LightShaftScale = shaftScale;
+	UploadDebugViewBuffer();
+}
+
 // 外の森の雨で岩・樹皮・研究所の外壁が濡れる強さと、水の筋の時間を設定している。
 // 値は b7（デバッグ表示と壁の古さの定数バッファ）の、使っていなかった詰め物の場所に入れている。
 // 雨の間は時間が毎フレーム変わるので、毎フレーム送っている（同じ値なら送らない）

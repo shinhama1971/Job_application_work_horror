@@ -88,6 +88,14 @@ namespace
     int g_ReflectionChoice = static_cast<int>(Tools::TechDemo::DefaultReflectionMethod);
     // レイ反射の光線を、BVH の本物の三角形に当てるか（外すと、部屋の形と小物の箱に当てる前の方式）
     bool g_RayTracingChoice = true;
+    // 霧（反射の映り込みを霧なしで見比べるため）：使うか、距離の霧・床の近くの霧・流れるもや・光の筋の倍率（1 で本編と同じ）
+    bool g_FogEnabled = true;
+    float g_DistanceFogScale = 1.0f;
+    float g_HeightFogScale = 1.0f;
+    float g_MistScale = 1.0f;
+    float g_LightShaftScale = 1.0f;
+    // 霧の倍率のスライダーの上限（本編の3倍まで濃くできる）
+    constexpr float MaxFogScaleSlider = 3.0f;
     // DDGI の強さのスライダーの上限（強めにして、間接光がどこに効いているかを見せる）
     constexpr float MaxGIIntensitySlider = 3.0f;
     // トーンマッピングの曲線のグラフ：大きさ、横軸（HDRの明るさ）の一番右、線を引く点の数と太さ
@@ -225,6 +233,9 @@ void Debug::UI::ApplyTuning(Effect::PostProcess& postProcess)
     Tools::TechDemo::SetShadowModeOverride(g_ShadowModeChoice);
     Tools::TechDemo::SetReflectionMethodOverride(g_ReflectionChoice);
     Tools::TechDemo::SetRayTracingOverride(g_RayTracingChoice ? 1 : 0);
+    // 霧の倍率（「霧を使う」を外すと全部0）
+    const float fogOn = g_FogEnabled ? 1.0f : 0.0f;
+    Renderer::SetFogTuning(g_DistanceFogScale * fogOn, g_HeightFogScale * fogOn, g_MistScale * fogOn, g_LightShaftScale * fogOn);
 
     if (!g_OverridePostProcess)
     {
@@ -740,6 +751,29 @@ namespace
             "BVH：場面の壁・照明・扉の三角形を、箱の入れ子（BVH）に分けておき、反射の光線を本物の三角形に当てている"
             "（DirectX 12 の DXR が GPU の回路でやることを、DirectX 11 のシェーダーで書いた）。照明のパネルや棚の形がそのまま映り、"
             "外すと前の方式（部屋の形と箱）に戻る。");
+
+        // 5. 霧
+        ImGui::SeparatorText("霧");
+        ImGui::Checkbox("霧を使う", &g_FogEnabled);
+        ImGui::SameLine();
+        if (ImGui::Button("本編の濃さに戻す##fog"))
+        {
+            g_FogEnabled = true;
+            g_DistanceFogScale = 1.0f;
+            g_HeightFogScale = 1.0f;
+            g_MistScale = 1.0f;
+            g_LightShaftScale = 1.0f;
+        }
+        ImGui::BeginDisabled(!g_FogEnabled);
+        ImGui::SliderFloat("距離の霧##fog", &g_DistanceFogScale, 0.0f, MaxFogScaleSlider, "%.2f");
+        ImGui::SliderFloat("床の近くの霧##fog", &g_HeightFogScale, 0.0f, MaxFogScaleSlider, "%.2f");
+        ImGui::SliderFloat("流れるもや##fog", &g_MistScale, 0.0f, MaxFogScaleSlider, "%.2f");
+        ImGui::SliderFloat("光の筋##fog", &g_LightShaftScale, 0.0f, MaxFogScaleSlider, "%.2f");
+        ImGui::EndDisabled();
+        ImGui::TextWrapped(
+            "なぜ：遠くと足元を闇に溶かす霧と、懐中電灯の光の中で白く浮かぶもやで、見通しを狭めて怖さを出している。"
+            "ただ、霧は反射の映り込みも薄めるので、外すと床のつやや水たまりにレイトレで映った照明・棚がどれだけ見えているかを確かめられる。"
+            "倍率は 1 が本編の濃さ。");
         ImGui::Separator();
     }
 
