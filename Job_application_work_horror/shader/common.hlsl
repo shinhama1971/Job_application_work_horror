@@ -84,6 +84,11 @@ cbuffer DebugViewBuffer : register(SIGNAL_LOST_CBUFFER_REGISTER(SIGNAL_LOST_DEBU
     float HeightFogScale;
     float MistScale;
     float LightShaftScale;
+    // コンクリート・鉄・木・塗装に貼る、画像の細かい凹凸の強さ（1 で本編と同じ、0 で貼らない。Renderer::SetSurfaceDetailTuning。surfaceTextures.hlsli）
+    float ConcreteDetailStrength;
+    float MetalDetailStrength;
+    float WoodDetailStrength;
+    float PaintDetailStrength;
 };
 
 // 懐中電灯と環境光の定数バッファ（b3）
@@ -107,7 +112,9 @@ struct MATERIAL
     // PBR（金属・粗さの方式。pbrLighting.hlsli）。金属らしさ0〜1と、粗さ（0は指定なし。光沢の強さから換算する）
     float Metallic;
     float Roughness;
-    float2 PbrPadding;
+    // 貼る細かい凹凸の画像の種類（SIGNAL_LOST_SURFACE_KIND_*。0 は自動。surfaceTextures.hlsli）
+    float SurfaceKind;
+    float PbrPadding;
 };
 // ----------------------------------------------------------------------------
 // タイルベースライティング

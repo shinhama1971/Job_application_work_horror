@@ -90,7 +90,18 @@ namespace PropLayoutFile
             }
         }
 
-        // color 名前 r g b [metal 粗さ [金属らしさ]] [rough 粗さ]
+        // color の行の surface の後ろの名前を、貼る細かい凹凸の画像の種類に直している（知らない名前なら負）
+        float ParseSurfaceKind(const std::string& name)
+        {
+            if (name == "concrete") return SIGNAL_LOST_SURFACE_KIND_CONCRETE;
+            if (name == "metal") return SIGNAL_LOST_SURFACE_KIND_METAL;
+            if (name == "wood") return SIGNAL_LOST_SURFACE_KIND_WOOD;
+            if (name == "paint") return SIGNAL_LOST_SURFACE_KIND_PAINT;
+            if (name == "none") return SIGNAL_LOST_SURFACE_KIND_NONE;
+            return -1.0f;
+        }
+
+        // color 名前 r g b [metal 粗さ [金属らしさ]] [rough 粗さ] [surface 画像の種類]
         ParseError ParseColorLine(std::istringstream& line, PropLayout& layout)
         {
             std::string name;
@@ -101,14 +112,28 @@ namespace PropLayoutFile
             }
             SetNamedEntry(layout.Colors, name, Color(r, g, b, 1.0f));
 
-            // 色の後ろに付けるPBRの仕上げ（metal 粗さ ／ rough 粗さ）
+            // 色の後ろに付けるPBRの仕上げ（metal 粗さ ／ rough 粗さ）と、貼る細かい凹凸の画像（surface 種類）
+            PropSurfaceFinish finish;
+            bool hasFinish = false;
             std::string option;
             while (line >> option)
             {
+                if (option == "surface")
+                {
+                    std::string kindName;
+                    const float kind = (line >> kindName) ? ParseSurfaceKind(kindName) : -1.0f;
+                    if (kind < 0.0f)
+                    {
+                        return "surface の後ろには concrete・metal・wood・paint・none のどれかを書く: " + kindName;
+                    }
+                    finish.SurfaceKind = kind;
+                    hasFinish = true;
+                    continue;
+                }
                 float roughness = 0.0f;
                 if ((option != "metal" && option != "rough") || !(line >> roughness))
                 {
-                    return "color の後ろには metal 粗さ [金属らしさ] か rough 粗さ を書く: " + option;
+                    return "color の後ろには metal 粗さ [金属らしさ] か rough 粗さ か surface 種類 を書く: " + option;
                 }
                 // metal の後ろには、金属らしさ（0〜1。汚れや酸化の膜がある金属ほど低い）を続けて書ける。省くと1
                 float metallic = option == "metal" ? 1.0f : 0.0f;
@@ -122,9 +147,12 @@ namespace PropLayoutFile
                         metallic = 1.0f;
                     }
                 }
-                PropSurfaceFinish finish;
                 finish.Metallic = std::clamp(metallic, 0.0f, 1.0f);
                 finish.Roughness = std::clamp(roughness, MinimumRoughness, 1.0f);
+                hasFinish = true;
+            }
+            if (hasFinish)
+            {
                 SetNamedEntry(layout.Finishes, name, finish);
             }
             return {};
@@ -354,6 +382,7 @@ namespace PropLayoutFile
         wall.SetScale(description.Scale.x, description.Scale.y, description.Scale.z);
         wall.SetAppearance(description.Diffuse, description.Emission, description.Shininess);
         wall.SetSurfaceFinish(description.Finish.Metallic, description.Finish.Roughness);
+        wall.SetSurfaceKind(description.Finish.SurfaceKind);
         wall.SetCollisionEnabled(description.Collision);
         wall.SetCastsShadow(description.CastsShadow);
         wall.SetWeatheringSurface(description.Weathering);

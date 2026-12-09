@@ -96,6 +96,14 @@ namespace
     float g_LightShaftScale = 1.0f;
     // 霧の倍率のスライダーの上限（本編の3倍まで濃くできる）
     constexpr float MaxFogScaleSlider = 3.0f;
+    // 壁・鉄・木・塗装に貼る画像の細かい凹凸（法線マップ）：貼るか、材質ごとの強さ（1 で本編と同じ）
+    bool g_SurfaceDetailEnabled = true;
+    float g_ConcreteDetailStrength = 1.0f;
+    float g_MetalDetailStrength = 1.0f;
+    float g_WoodDetailStrength = 1.0f;
+    float g_PaintDetailStrength = 1.0f;
+    // 凹凸の強さのスライダーの上限
+    constexpr float MaxSurfaceDetailSlider = 3.0f;
     // DDGI の強さのスライダーの上限（強めにして、間接光がどこに効いているかを見せる）
     constexpr float MaxGIIntensitySlider = 3.0f;
     // トーンマッピングの曲線のグラフ：大きさ、横軸（HDRの明るさ）の一番右、線を引く点の数と太さ
@@ -236,6 +244,10 @@ void Debug::UI::ApplyTuning(Effect::PostProcess& postProcess)
     // 霧の倍率（「霧を使う」を外すと全部0）
     const float fogOn = g_FogEnabled ? 1.0f : 0.0f;
     Renderer::SetFogTuning(g_DistanceFogScale * fogOn, g_HeightFogScale * fogOn, g_MistScale * fogOn, g_LightShaftScale * fogOn);
+    // 細かい凹凸の強さ（「貼る」を外すと全部0）
+    const float surfaceDetailOn = g_SurfaceDetailEnabled ? 1.0f : 0.0f;
+    Renderer::SetSurfaceDetailTuning(g_ConcreteDetailStrength * surfaceDetailOn, g_MetalDetailStrength * surfaceDetailOn,
+        g_WoodDetailStrength * surfaceDetailOn, g_PaintDetailStrength * surfaceDetailOn);
 
     if (!g_OverridePostProcess)
     {
@@ -774,6 +786,30 @@ namespace
             "なぜ：遠くと足元を闇に溶かす霧と、懐中電灯の光の中で白く浮かぶもやで、見通しを狭めて怖さを出している。"
             "ただ、霧は反射の映り込みも薄めるので、外すと床のつやや水たまりにレイトレで映った照明・棚がどれだけ見えているかを確かめられる。"
             "倍率は 1 が本編の濃さ。");
+
+        // 6. 壁・鉄・木・塗装の細かい凹凸（法線マップ）
+        ImGui::SeparatorText("壁・鉄・木・塗装の細かい凹凸（法線マップ）");
+        ImGui::Checkbox("画像の凹凸を貼る", &g_SurfaceDetailEnabled);
+        ImGui::SameLine();
+        if (ImGui::Button("本編の強さに戻す##surface"))
+        {
+            g_SurfaceDetailEnabled = true;
+            g_ConcreteDetailStrength = 1.0f;
+            g_MetalDetailStrength = 1.0f;
+            g_WoodDetailStrength = 1.0f;
+            g_PaintDetailStrength = 1.0f;
+        }
+        ImGui::BeginDisabled(!g_SurfaceDetailEnabled);
+        ImGui::SliderFloat("コンクリート##surface", &g_ConcreteDetailStrength, 0.0f, MaxSurfaceDetailSlider, "%.2f");
+        ImGui::SliderFloat("鉄##surface", &g_MetalDetailStrength, 0.0f, MaxSurfaceDetailSlider, "%.2f");
+        ImGui::SliderFloat("木（木箱・机・扉）##surface", &g_WoodDetailStrength, 0.0f, MaxSurfaceDetailSlider, "%.2f");
+        ImGui::SliderFloat("塗装（天井の照明）##surface", &g_PaintDetailStrength, 0.0f, MaxSurfaceDetailSlider, "%.2f");
+        ImGui::EndDisabled();
+        ImGui::TextWrapped(
+            "なぜ：計算で作った汚れと凹凸は広い範囲のむらには向くが、コンクリートの気泡の穴・型枠のすじ、鉄の錆の膨れ・腐食の穴・擦れ傷、"
+            "木の年輪・繊維・割れ、塗膜の剥げのような"
+            "ミリ単位の細かさは、画素ごとの計算では重すぎて出せない。そこで細かい凹凸を画像（法線マップ・くぼみ・粗さ）に焼いておき、"
+            "ワールドの位置から3方向に貼っている（UV のない箱の壁にも伸びずに貼れる）。外すと前の見た目に戻る。");
         ImGui::Separator();
     }
 

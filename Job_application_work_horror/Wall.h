@@ -149,6 +149,8 @@ public:
 
     // PBRの表面の仕上げ（金属らしさ0〜1、粗さ0.045〜1。粗さ0は光沢の強さから換算する）を決めている
     void SetSurfaceFinish(float metallic, float roughness);
+    // 貼る細かい凹凸の画像の種類（SIGNAL_LOST_SURFACE_KIND_*。0 は自動）を、マテリアルの値として変えている
+    void SetSurfaceKind(float kind);
 
     // 廊下側を向く箱の1面を格子に切り替える。法線は水平方向の単位軸。
     void EnableBreathing(const DirectX::SimpleMath::Vector3& faceNormal, int columns, int rows, float edgeWidth);

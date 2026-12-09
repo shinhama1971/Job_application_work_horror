@@ -182,11 +182,50 @@ float4 main(in LIT_PS_IN input) : SV_Target
         const float bumpStrength = Material.WeatheringSurface
             ? BUILDING_BUMP_STRENGTH * (1.0f + BUILDING_BUMP_WEATHERING * weathering)
             : PROP_BUMP_STRENGTH;
-        detailWorldNormal = GetBumpedWorldNormal(
+        // 画像の細かい凹凸（下の surfaceTextures.hlsli）を貼る種類と強さ。マテリアルの SurfaceKind で選び、自動なら
+        // 金属の小物は鉄、建物の壁と天井はコンクリート、ほかは貼らない（木箱・机・扉は木、天井の照明の本体は塗装を指定している）
+        const bool isMetalSurface = Material.Metallic > METAL_WEAR_MIN_METALLIC;
+        const SurfaceDetailChoice surfaceChoice = ChooseSurfaceDetail(Material.SurfaceKind, isMetalSurface, Material.WeatheringSurface);
+        const float surfaceDetailStrength = surfaceChoice.strength;
+        // 計算の左官のざらつき（GetProceduralSurfaceHeight）は、鉄・木・塗装に付けると叩いた金属のようなでこぼこに見えるので、
+        // コンクリート以外では画像を貼る強さの分だけ消している（錆の盛り上がりと古さの凹凸は残す）
+        const float plasterHeightScale = surfaceChoice.layer != SURFACE_LAYER_CONCRETE ? 1.0f - saturate(surfaceDetailStrength) : 1.0f;
+        detailWorldNormal = ApplyHeightToNormal(
             input.worldPos,
-            input.worldNormal,
-            ageing.height + paintingRelief + metalRustHeight * RUST_HEIGHT_SCALE,
+            normalize(input.worldNormal),
+            GetProceduralSurfaceHeight(input.worldPos, input.worldNormal) * plasterHeightScale +
+                ageing.height + paintingRelief + metalRustHeight * RUST_HEIGHT_SCALE,
             bumpStrength);
+
+        // 画像の細かい凹凸（法線マップ）・くぼみ・粗さ・色の濃淡を、計算の凹凸の上に重ねている（surfaceTextures.hlsli）
+        [branch]
+        if (surfaceDetailStrength > 0.0f)
+        {
+#if defined(BREATHING_WALL_SURFACE)
+            // 膨らむ壁は、膨らむ前の面に貼る（膨らんでも凹凸が壁の上を滑らない）
+            const float3 surfacePosition = input.restPosition;
+            const float3 surfaceGeometryNormal = input.restNormal;
+#else
+            const float3 surfacePosition = input.worldPos;
+            const float3 surfaceGeometryNormal = input.worldNormal;
+#endif
+            // 鉄は錆びた所ほど凹凸を強くしている（GetMetalWear が金属らしさを下げた割合 = 錆の濃さ）
+            const float rustAmount = isMetalSurface
+                ? saturate(1.0f - pbrMetallic / max(Material.Metallic, METAL_WEAR_MIN_METALLIC))
+                : 0.0f;
+            const float normalStrength = surfaceDetailStrength * (surfaceChoice.layer == SURFACE_LAYER_METAL
+                ? lerp(METAL_DETAIL_BARE_NORMAL, METAL_DETAIL_RUSTED_NORMAL, rustAmount)
+                : surfaceChoice.normalScale);
+            const SurfaceDetailSample surfaceDetail = SampleSurfaceDetail(
+                surfacePosition, surfaceGeometryNormal, detailWorldNormal,
+                surfaceChoice.layer, surfaceChoice.tileSize, normalStrength);
+            detailWorldNormal = surfaceDetail.normal;
+            const float surfaceBlend = saturate(surfaceDetailStrength);
+            color.rgb *= lerp(1.0f, surfaceDetail.albedoScale, SURFACE_ALBEDO_BLEND * surfaceBlend);
+            color.rgb *= lerp(1.0f, surfaceDetail.cavity, SURFACE_CAVITY_BLEND * surfaceBlend);
+            pbrRoughness = saturate(pbrRoughness + surfaceDetail.roughnessDelta * SURFACE_ROUGHNESS_RANGE * surfaceBlend);
+            pbrRoughness = AddSurfaceVarianceToRoughness(pbrRoughness, surfaceDetail.normalVariance);
+        }
 #endif
     }
 #endif

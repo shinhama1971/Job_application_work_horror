@@ -1,5 +1,16 @@
 # 作業の引き継ぎ（2026年11月9日）
 
+## 壁・鉄・木・塗装の細かい凹凸（法線マップ）（12月10日、Claude Code）
+
+- 評価会の講評「壁や鉄の物がまだしょぼい。法線マップなどでリアル感を」への対応。ほかの講評（ベンチマーク的なもの・霧をレイトレと組み合わせてもっと霧っぽく）はまだ。
+- ブランチ：`raytracing` の 905a670 から `surface-normalmap` を切り、作業場所は `C:\Job_application_work_horror\normalmap`（`git worktree`）。`raytracing` の作業場所にあったコミットしていない変更（`VideoWriter`・`CaptureMode` など）には触っていない。
+- 足したファイル：`SurfaceTextures.h/.cpp`、`shader/surfaceTextures.hlsli`、`tools/generate_surface_textures.py`、`assets/texture/surface/*.png`（4枚）。変えたファイル：`litTexturePS.hlsl`・`litTextureShared.hlsli`・`pbrLighting.hlsli`・`common.hlsl`・`renderingConfig.hlsli`・`Renderer.h/.cpp`・`RendererState.cpp`・`Game.h/.cpp`・`GameRendering.cpp`・`DebugUI.cpp`・`assets/layout/stage1_props.txt`（`shelfColor` を `metal 0.55 0.15` に）・プロジェクトファイル。
+- 続けて、作者の「木箱とかドアとか天井のライトとかも」を受けて、木と塗装の画像を足し、マテリアルの `SurfaceKind` で貼る画像を選ぶようにした（`PropLayoutFile`・`Wall`・`Door.cpp`・`CeilingLight.cpp`、`stage1_props.txt` の `debrisColor`・`deskWood` と `forest_props.txt` の `doorColor` に `surface wood`）。扉・机・木箱の天板は撮影で前後を比べた。天井の照明の本体は撮影の距離では小さく、変化はほとんど見えない。
+- 画像を作り直すとき：`python tools\generate_surface_textures.py`（numpy と Pillow が要る。`concrete`・`metal`・`wood`・`paint` を引数で選べる）。
+- 確かめたこと：Release・Debug（x64）は警告0。`--capture` で前後を比べ、壁・柱に気泡の穴と型枠のすじ、棚に傷と小さな錆が出ることを見た。森（`--forest --capture`）は研究所の扉まわりがわずかに変わるだけ。`--benchmark` で本描画が 1面 +0.2〜0.4ミリ秒、2面 +0.1〜0.2ミリ秒（変更前は `raytracing` の作業場所の Release で測った）。
+- まだ確かめていないこと：実機で F1 の「壁と鉄の細かい凹凸（法線マップ）」の欄を操作する（キー入力は送らない決まりなので、作者が確かめる）。2面の壁と棚は撮影の画像だけで見た。
+- 次の候補：森の研究所の外壁（`facadeSurface.hlsli`）にもコンクリートの画像を貼る。近くで見たときのために、同じ画像を4倍の細かさでもう1段重ねる。木目の向きを物ごとに選べるようにする（今は画像の横＝ワールドの水平に流れるので、扉の縦の框も横の木目になる）。
+
 ## 配布する exe（Release）でもデバッグ画面（ImGui）を開けるようにした（12月5日、Claude Code）
 
 - 企業の講評「ImGui を Debug だけでなく exe でも使えるように」への対応（講評への対応の順番：ImGui → 技術デモの場面 → 性能の表 → 技術の動画 → README の並べ替え）。

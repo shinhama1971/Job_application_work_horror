@@ -2,7 +2,7 @@
 # 1面の小物の配置（PropLayoutFile が読む）。Debug版では、ゲームを動かしたまま F5 で読み直せる。
 # 扉・アイテム・バルブなど、進行のコードが使う物は Stage1Layout.cpp に残している。
 #
-#   color 名前 r g b [metal 粗さ [金属らしさ]] [rough 粗さ]
+#   color 名前 r g b [metal 粗さ [金属らしさ]] [rough 粗さ] [surface concrete/metal/wood/paint/none]
 
 #   prop 名前 x y z 幅 高さ 奥行き 色 光る色 光沢 当たり判定(0/1) [noshadow] [weathering] [room] [glow 範囲 強さ] [model モデルの名前]
 #   place 名前 x y z [yaw 度] [size 幅 高さ 奥行き] [glow 照らす範囲 強さ]   （進行のコードが作る物の置き場所。ファイルの最後にまとめている）
@@ -27,9 +27,9 @@ color concrete      0.34  0.36  0.33              # 建物の壁（打ちっぱ�
 color darkMetal     0.24  0.25  0.24   metal 0.50 0.75    # 暗い金属（配管・ポンプ・柱）。錆びて黒ずんだ鉄
 color cabinetMetal  0.34  0.36  0.35   metal 0.42 0.80    # 棚の金属。少し磨かれた鋼
 color trimColor     0.075 0.08  0.075  rough 0.70    # 幅木（塗装）
-color shelfColor    0.13  0.12  0.10   rough 0.55    # 書類棚（焼き付け塗装の鋼板）
-color debrisColor   0.12  0.11  0.095  rough 0.92    # 崩れた資材・木箱
-color deskWood      0.16  0.13  0.095  rough 0.62    # 机の木（ニスがはげかけている）
+color shelfColor    0.13  0.12  0.10   metal 0.55 0.15    # 書類棚（焼き付け塗装の鋼板）。金属らしさを低くして塗膜の下の鉄として扱い、鉄の細かい凹凸の画像（傷・錆）を貼る
+color debrisColor   0.12  0.11  0.095  rough 0.92  surface wood    # 崩れた資材・木箱（木の細かい凹凸の画像を貼る）
+color deskWood      0.16  0.13  0.095  rough 0.62  surface wood    # 机の木（ニスがはげかけている。木の細かい凹凸の画像を貼る）
 color ceilingPanel  0.055 0.06  0.058  rough 0.90    # 天井の板（石膏）
 color drainGrate    0.12  0.13  0.12   metal 0.62 0.70    # 排水口（錆びた鋳鉄）
 # 警告灯（光る色と、それを暗くした本体の色）

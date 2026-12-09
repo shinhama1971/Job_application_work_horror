@@ -214,6 +214,8 @@ void CeilingLight::Init()
     body.Specular = BodySpecular;
     body.Shininess = BodyShininess;
     body.TextureEnable = FALSE;
+    // 塗装した鋼板の細かい凹凸の画像（ゆず肌・塗膜の剥げ・傷。shader/surfaceTextures.hlsli）を貼る
+    body.SurfaceKind = SIGNAL_LOST_SURFACE_KIND_PAINT;
     m_BodyMaterial = std::make_unique<Material>();
     m_BodyMaterial->CreateRequired(body);
 

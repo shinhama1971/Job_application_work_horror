@@ -34,6 +34,8 @@ struct PropSurfaceFinish
     float Metallic = 0.0f;
     // 0は指定なし（光沢の強さから換算する）
     float Roughness = 0.0f;
+    // 貼る細かい凹凸の画像の種類（SIGNAL_LOST_SURFACE_KIND_*。color の行の surface concrete/metal/wood/paint/none。省くと自動）
+    float SurfaceKind = 0.0f;
 };
 
 // 小物1つ分の設定

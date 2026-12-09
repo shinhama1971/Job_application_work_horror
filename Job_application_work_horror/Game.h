@@ -54,6 +54,7 @@ namespace Effect
     class LightShafts;
     class ScreenSpaceReflection;
     class SheenHistory;
+    class SurfaceTextures;
     class TiledLighting;
 }
 class GpuTimer;
@@ -98,6 +99,8 @@ namespace Core
         std::unique_ptr<Effect::ScreenSpaceReflection> m_ScreenSpaceReflection;
         // 床のつや（粗い反射）を時間方向に混ぜるための、前のフレームの反射の色（t27）
         std::unique_ptr<Effect::SheenHistory> m_SheenHistory;
+        // 壁のコンクリートと鉄の細かい凹凸の画像（法線マップ・くぼみ・粗さ。t28・t29）
+        std::unique_ptr<Effect::SurfaceTextures> m_SurfaceTextures;
         std::unique_ptr<Effect::TiledLighting> m_TiledLighting;
         // 毎フレームObjectから集める点光源。確保し直しを避けるため、同じvectorを使い回している。
         std::vector<ENVIRONMENT_POINT_LIGHT> m_FramePointLights;

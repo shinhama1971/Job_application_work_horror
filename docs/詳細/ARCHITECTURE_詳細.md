@@ -602,6 +602,17 @@ C++ は、プロジェクトの中の `.cpp` を `/MP` で並べてコンパイ�
 - `ForestBackdrop::Shot` に `Via`（2次のベジェ曲線の制御点）・`Curved`・`Lightning` を足した。`IntroScene` の場面の表は書き換えていない（足した値は既定で直線・稲光なし）。
 - 稲光の光 `ForestLightning` は `ForestScene.cpp` の中から `ForestLightning.h` へ移し、範囲と色を `SetLight` で渡すようにした（森の場面の見え方は同じ）。
 
+## 壁・鉄・木・塗装の細かい凹凸（SurfaceTextures と surfaceTextures.hlsli。surface-normalmap ブランチ）
+
+- `Effect::SurfaceTextures::Init`（`Game::Init`、`SheenHistory` の後）：`assets/texture/surface/{concrete,metal,wood,paint}_{normal,mask}.png` を stb_image で読み、段が材質（0 = コンクリート、1 = 鉄、2 = 木、3 = 塗装）のテクスチャ配列を2つ作る（R8G8B8A8_UNORM、`MipLevels = 0`、`GENERATE_MIPS`）。各段のミップ0へ `UpdateSubresource` で書き、`GenerateMips` で縮小画像を作る。読めなければ、1画素の「平らで何も変えない」配列を代わりに設定する（何も設定しないとシェーダーが 0 を読み、法線が壊れるため）。
+- `Bind`（`Game::Draw` の本描画の前、`FigureVolumes::Bind` の後）：t28（法線と高さ）・t29（くぼみ・粗さ・色・錆）をピクセルシェーダーへ設定する。番号は `renderingConfig.hlsli` の `SIGNAL_LOST_SURFACE_*_TEXTURE_SLOT`。
+- 画像の中身：normal は RGB = 面に沿った座標の法線（0〜1 に詰めた値。G は画像の行が増える向きが正）、A = 高さ。mask は R = くぼみの暗さ、G = 粗さの増減（0.5 で変えない）、B = 色の濃淡（0.5 で変えない）、A = 錆の細かいまだら。
+- `SampleSurfaceDetail`（`shader/surfaceTextures.hlsli`）：面の向きの絶対値の8乗を重みにした3方向の投影。重みが 0.01 以下の方向は読まない（壁は1方向だけ読む）。分岐の中で読むので、uv の画面の微分は分岐の外で求め、`SampleGrad` に渡している。面の向きが負の軸では、uv の x と法線の x を一緒に反転する。法線は `float3(tn.xy + base.zy, abs(tn.z) * base.x)` の形（ホワイトアウト）で元の法線に重ね、3方向を `zyx`・`xzy`・`xyz` に並べ替えて混ぜる。縮小画像で短くなった法線の長さ `L` から `(1 - L) / L × 0.6` を粗さの二乗に足す（Toksvig）。
+- `litTexturePS` での順番：汚れ → 古さ → 水の跡 → `GetMetalWear`（錆と擦れ傷）→ 計算の凹凸（`ApplyHeightToNormal`。鉄は左官のざらつき `GetProceduralSurfaceHeight` を画像の強さの分だけ消す）→ 画像の凹凸（金属らしさ 0.05 より大きい物は鉄、`WeatheringSurface` の建物はコンクリート、ほかの小物は貼らない）。鉄の錆の濃さは、`GetMetalWear` が金属らしさを下げた割合から求める。膨らむ壁（`BREATHING_WALL_SURFACE`）は、膨らむ前の位置と向きで貼る。
+- 貼る画像の選び方：`MATERIAL` の詰め物だった1つを `SurfaceKind`（`SIGNAL_LOST_SURFACE_KIND_*`。0 自動・1 なし・2 コンクリート・3 鉄・4 木・5 塗装）にした。`ChooseSurfaceDetail` が段・画像1枚の大きさ・b7 の強さ・法線の倍率を返す。自動は「金属らしさ 0.05 より大きい → 鉄、`WeatheringSurface` → コンクリート、ほか → なし」。配置ファイルの `color 名前 r g b ... surface wood` を `PropLayoutFile` が `PropSurfaceFinish::SurfaceKind` に読み、`Wall::SetSurfaceKind` がマテリアルへ入れる（`surface` だけの色でも仕上げの表に入る。Unity のマップエディターは色の行の後ろの語を読まないので影響しない）。`Door` の本体は木（取っ手は自動に戻す）、`CeilingLight` の本体は塗装。光る面（光る色がある面）は、これまでどおり汚れも画像も付けない。
+- 強さ：定数バッファ b7 に `ConcreteDetailStrength`・`MetalDetailStrength`・`WoodDetailStrength`・`PaintDetailStrength`（48 → 64バイト）を足した。`Renderer::SetSurfaceDetailTuning` で設定し、デバッグ画面の「壁と鉄の細かい凹凸（法線マップ）」の欄が毎フレーム送る（変わらなければ送らない）。b7 を借りる稲光の人影と影の男のシェーダーは、自分の定数バッファを b7 に置いているので影響しない。
+- 塗装の鋼板の錆（`pbrLighting.hlsli` の `GetMetalWear`）：金属らしさが `RUST_FULL_METALLIC`（0.4）より低いほど、錆の出始めと濃くなるしきい値を最大 `RUST_PAINTED_SHIFT`（0.15）上げる。
+
 ## 反射のレイトレーシング（RayTracingScene と rayTracingBvh.hlsli。raytracing ブランチの実験）
 
 - `Object::GetRayTracingInstance` で、物が自分の頂点・インデックス・ワールド行列・部位ごとの色と光る色を返す（`Wall`・`CeilingLight`・`Door` が実装）。インデックスの `[0, PartSplit)` が部位0、`[PartSplit, IndexCount)` が部位1。

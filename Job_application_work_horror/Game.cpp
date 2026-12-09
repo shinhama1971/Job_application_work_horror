@@ -8,6 +8,7 @@
 #include "DDGIVolume.h"
 #include "RayTracingScene.h"
 #include "FigureVolumes.h"
+#include "SurfaceTextures.h"
 #include "GpuTimer.h"
 #include "LightShafts.h"
 #include "PointShadowMap.h"
@@ -68,6 +69,7 @@ namespace Core
           m_AmbientOcclusion(std::make_unique<Effect::AmbientOcclusion>()),
           m_ScreenSpaceReflection(std::make_unique<Effect::ScreenSpaceReflection>()),
           m_SheenHistory(std::make_unique<Effect::SheenHistory>()),
+          m_SurfaceTextures(std::make_unique<Effect::SurfaceTextures>()),
           m_TiledLighting(std::make_unique<Effect::TiledLighting>()),
           m_GpuTimer(std::make_unique<GpuTimer>())
     {
@@ -135,6 +137,8 @@ namespace Core
         m_Instance->m_RayTracing->Init();
         m_Instance->m_ScreenSpaceReflection->Init(Application::GetWidth(), Application::GetHeight());
         m_Instance->m_SheenHistory->Init(static_cast<int>(Application::GetWidth()), static_cast<int>(Application::GetHeight()));
+        // 読めなくてもゲームは続ける（シェーダーは画像の凹凸を足さないだけ）
+        m_Instance->m_SurfaceTextures->Init();
         m_Instance->m_TiledLighting->Init();
         if (!m_Instance->m_ShadowMap->Init() || !m_Instance->m_PointShadowMap->Init() ||
             !m_Instance->m_PostProcess->Init())
@@ -313,6 +317,7 @@ namespace Core
         m_Instance->m_RayTracing->Uninit();
         m_Instance->m_ScreenSpaceReflection->Uninit();
         m_Instance->m_SheenHistory->Uninit();
+        m_Instance->m_SurfaceTextures->Uninit();
 
         m_Instance->m_Sound.Uninit();
         m_Instance->m_SoundReady = false;

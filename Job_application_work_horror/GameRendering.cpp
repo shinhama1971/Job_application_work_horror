@@ -5,6 +5,7 @@
 
 #include "Game.h"
 #include "AmbientOcclusion.h"
+#include "SurfaceTextures.h"
 #include "CubeMapGeometry.h"
 #include "DDGIVolume.h"
 #include "RayTracingScene.h"
@@ -195,6 +196,8 @@ namespace Core
 
         // 鏡と水たまりのシェーダーが光線を通す、人の形の距離場（t6・t13・s2）
         game.m_FigureVolumes->Bind();
+        // 壁のコンクリートと鉄の細かい凹凸の画像（t28・t29）
+        game.m_SurfaceTextures->Bind();
         // 本描画：レンダーターゲットを消してから、カメラに映る物だけを描いている
         game.m_GpuTimer->BeginPass(GpuPass::MainScene, context);
         Renderer::DrawStart();

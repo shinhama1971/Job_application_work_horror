@@ -253,6 +253,7 @@
     <ClCompile Include="ReflectionProbe.cpp" />
     <ClCompile Include="ScreenSpaceReflection.cpp" />
     <ClCompile Include="SheenHistory.cpp" />
+    <ClCompile Include="SurfaceTextures.cpp" />
     <ClCompile Include="PostProcess.cpp" />
     <ClCompile Include="PostProcessBloom.cpp" />
     <ClCompile Include="Renderer.cpp" />
@@ -413,6 +414,7 @@
     <ClInclude Include="ReflectionProbe.h" />
     <ClInclude Include="ScreenSpaceReflection.h" />
     <ClInclude Include="SheenHistory.h" />
+    <ClInclude Include="SurfaceTextures.h" />
     <ClInclude Include="PostProcess.h" />
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="RenderTexture.h" />
@@ -593,6 +595,7 @@
     <ClInclude Include="shader\crtOverlayParts.hlsli" />
     <ClInclude Include="shader\lightShaftSegment.hlsli" />
     <ClInclude Include="shader\surfaceDetail.hlsli" />
+    <ClInclude Include="shader\surfaceTextures.hlsli" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="shader\wetFloorPS.hlsl">

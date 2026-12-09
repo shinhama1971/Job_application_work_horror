@@ -588,6 +588,20 @@ void Wall::SetSurfaceFinish(float metallic, float roughness)
     }
 }
 
+// 貼る細かい凹凸の画像の種類を、マテリアルの値として変えている（変わらなければ送り直さない）
+void Wall::SetSurfaceKind(float kind)
+{
+    if (m_SurfaceMaterial.SurfaceKind == kind)
+    {
+        return;
+    }
+    m_SurfaceMaterial.SurfaceKind = kind;
+    if (m_Material != nullptr)
+    {
+        UploadMaterial();
+    }
+}
+
 // 壁の古さを描く面かどうかを、マテリアルの印として変えている
 void Wall::SetWeatheringSurface(bool enabled)
 {

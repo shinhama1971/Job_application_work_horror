@@ -91,6 +91,26 @@ void Renderer::SetFogTuning(float distanceFog, float heightFog, float mist, floa
 	UploadDebugViewBuffer();
 }
 
+// コンクリート・鉄・木・塗装に貼る細かい凹凸の強さを設定している。負の値は0にし、変わらなければ送り直さない
+void Renderer::SetSurfaceDetailTuning(float concrete, float metal, float wood, float paint)
+{
+	const auto nonNegative = [](float value) { return value < 0.0f ? 0.0f : value; };
+	const float concreteStrength = nonNegative(concrete);
+	const float metalStrength = nonNegative(metal);
+	const float woodStrength = nonNegative(wood);
+	const float paintStrength = nonNegative(paint);
+	if (concreteStrength == m_DebugView.ConcreteDetailStrength && metalStrength == m_DebugView.MetalDetailStrength &&
+		woodStrength == m_DebugView.WoodDetailStrength && paintStrength == m_DebugView.PaintDetailStrength)
+	{
+		return;
+	}
+	m_DebugView.ConcreteDetailStrength = concreteStrength;
+	m_DebugView.MetalDetailStrength = metalStrength;
+	m_DebugView.WoodDetailStrength = woodStrength;
+	m_DebugView.PaintDetailStrength = paintStrength;
+	UploadDebugViewBuffer();
+}
+
 // 外の森の雨で岩・樹皮・研究所の外壁が濡れる強さと、水の筋の時間を設定している。
 // 値は b7（デバッグ表示と壁の古さの定数バッファ）の、使っていなかった詰め物の場所に入れている。
 // 雨の間は時間が毎フレーム変わるので、毎フレーム送っている（同じ値なら送らない）

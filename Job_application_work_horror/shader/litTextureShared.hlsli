@@ -27,6 +27,7 @@ Texture2D g_Texture : register(t0);
 #include "echoPulse.hlsli"
 #include "screenAmbientOcclusion.hlsli"
 #include "surfaceDetail.hlsli"
+#include "surfaceTextures.hlsli"
 #if defined(PORTRAIT_SURFACE)
 #include "portraitPainting.hlsli"
 #endif

@@ -97,9 +97,15 @@ struct DEBUG_VIEW_BUFFER
 	float HeightFogScale;
 	float MistScale;
 	float LightShaftScale;
+	// コンクリート・鉄・木・塗装に貼る、画像の細かい凹凸の強さ（1 で本編と同じ、0 で貼らない。shader/surfaceTextures.hlsli）。
+	// デバッグ画面の「技術の比較」で、貼る前と見比べたり強さを調整したりする（Renderer::SetSurfaceDetailTuning）
+	float ConcreteDetailStrength;
+	float MetalDetailStrength;
+	float WoodDetailStrength;
+	float PaintDetailStrength;
 };
 
-static_assert(sizeof(DEBUG_VIEW_BUFFER) == 48, "Debug view buffer must be 48 bytes");
+static_assert(sizeof(DEBUG_VIEW_BUFFER) == 64, "Debug view buffer must be 64 bytes");
 
 // デバッグ表示の番号（DEBUG_VIEW_BUFFER::Mode。shader/common.hlsl の DEBUG_VIEW_* と DebugUI の並びと同じ）
 namespace ShaderDebugView
@@ -236,7 +242,10 @@ struct MATERIAL
 	// Roughness は表面の粗さ（0.045〜1）。0 は指定なしで、Shininess（光沢の強さ）から換算している。
 	float Metallic;
 	float Roughness;
-	float PbrPadding[2];
+	// 貼る細かい凹凸の画像の種類（SIGNAL_LOST_SURFACE_KIND_*。0 は自動：金属なら鉄、建物の壁ならコンクリート、ほかは貼らない）。
+	// 木箱・机・扉は木、天井の照明の本体は塗装（配置ファイルの color の surface、Door.cpp・CeilingLight.cpp）
+	float SurfaceKind;
+	float PbrPadding;
 
 
 };
@@ -380,6 +389,8 @@ public:
 	static void SetRoomDecay(float decay);
 	// 霧の倍率（0〜、1 で本編と同じ）を設定している：距離の霧・床の近くの霧・流れるもや・光の筋（変わらなければ送り直さない）
 	static void SetFogTuning(float distanceFog, float heightFog, float mist, float lightShafts);
+	// コンクリート・鉄・木・塗装に貼る細かい凹凸の強さ（0〜、1 で本編と同じ）を設定している（変わらなければ送り直さない）
+	static void SetSurfaceDetailTuning(float concrete, float metal, float wood, float paint);
 	// 外の森の雨で岩・樹皮・研究所の外壁が濡れる強さ（0〜1）と、水の筋を流す時間（秒）を設定している。0なら濡らさない
 	static void SetRainWetness(float wetness, float time);
 	// 部屋の角の暗がりに使う壁の形と、床・天井の高さを設定している。boxCount が0なら暗がりを付けない。

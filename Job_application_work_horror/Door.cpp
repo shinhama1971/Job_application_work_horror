@@ -158,6 +158,8 @@ void Door::Init()
     material.Shininess = WoodShininess;
     material.TextureEnable = FALSE;
     material.Roughness = WoodRoughness;
+    // 木の細かい凹凸の画像（年輪・繊維・割れ。shader/surfaceTextures.hlsli）を貼る
+    material.SurfaceKind = SIGNAL_LOST_SURFACE_KIND_WOOD;
     m_Material->CreateRequired(material);
 
     // 取っ手のマテリアル。真鍮の金属で、手で触れて少し磨かれた粗さにしている（頂点の色が映り込みの色になる）。
@@ -166,6 +168,8 @@ void Door::Init()
     MATERIAL handleMaterial = material;
     handleMaterial.Metallic = HandleMetallic;
     handleMaterial.Roughness = HandleRoughness;
+    // 取っ手は金属なので、自動（鉄の画像）に戻している
+    handleMaterial.SurfaceKind = SIGNAL_LOST_SURFACE_KIND_AUTO;
     m_HandleMaterial->CreateRequired(handleMaterial);
 
     // 漏れ光のマテリアル（光る色はDrawで毎回決め直している）
