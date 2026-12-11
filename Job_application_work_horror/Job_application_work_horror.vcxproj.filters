@@ -510,6 +510,9 @@
     <ClCompile Include="CaptureMode.cpp">
       <Filter>ソース ファイル\Tools</Filter>
     </ClCompile>
+    <ClCompile Include="CaptureAudio.cpp">
+      <Filter>ソース ファイル\Tools</Filter>
+    </ClCompile>
     <ClCompile Include="CaptureImage.cpp">
       <Filter>ソース ファイル\Tools</Filter>
     </ClCompile>
@@ -1080,6 +1083,9 @@
       <Filter>ヘッダー ファイル\ThirdParty\ImGui</Filter>
     </ClInclude>
     <ClInclude Include="CaptureMode.h">
+      <Filter>ヘッダー ファイル\Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="CaptureAudio.h">
       <Filter>ヘッダー ファイル\Tools</Filter>
     </ClInclude>
     <ClInclude Include="CaptureTours.h">

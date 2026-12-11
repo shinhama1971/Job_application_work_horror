@@ -4,6 +4,8 @@
 // ============================================================================
 
 #include "Sound.h"
+#include "CaptureAudio.h"
+#include "CaptureMode.h"
 #include "MathUtility.h"
 
 #include <algorithm>
@@ -136,7 +138,15 @@ HRESULT Sound::CreateAudioDevice()
 	}
 
 	// チャンネル数・サンプリング周波数は既定の値にし、PCの出力の設定（ステレオ・5.1chなど）に合わせている。
-	return m_pXAudio2->CreateMasteringVoice(&m_pMasteringVoice);
+	// 自動撮影のときだけ、動画の音（AAC は 48kHz）と同じ速さで作り、出力の音を写し取って動画に入れている（CaptureAudio）
+	const bool recordsAudio = Tools::CaptureMode::IsActive() && !Tools::CaptureMode::IsBenchmark();
+	hr = m_pXAudio2->CreateMasteringVoice(&m_pMasteringVoice, XAUDIO2_DEFAULT_CHANNELS,
+		recordsAudio ? Tools::CaptureAudio::SampleRate : XAUDIO2_DEFAULT_SAMPLERATE);
+	if (SUCCEEDED(hr) && recordsAudio)
+	{
+		Tools::CaptureAudio::Attach(m_pXAudio2.Get(), m_pMasteringVoice);
+	}
+	return hr;
 }
 
 //=============================================================================
@@ -241,6 +251,8 @@ HRESULT Sound::LoadWave(int i)
 //=============================================================================
 void Sound::Uninit(void)
 {
+	// 自動撮影で音を写し取っていたら、エフェクトを外し、1コマずつ進めるために止めていたエンジンを動かし直している
+	Tools::CaptureAudio::Detach();
 	// 位置付きの音は音声データ（m_DataBuffer）を参照しているため、データより先に止めている。
 	StopAllSpatial();
 	m_X3DAudioReady = false;

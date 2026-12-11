@@ -300,6 +300,7 @@
     <ClCompile Include="KeyItem.cpp" />
     <ClCompile Include="Locker.cpp" />
     <ClCompile Include="CaptureMode.cpp" />
+    <ClCompile Include="CaptureAudio.cpp" />
     <ClCompile Include="CaptureImage.cpp" />
     <ClCompile Include="CaptureBenchmark.cpp" />
     <ClCompile Include="CaptureTours.cpp" />
@@ -483,6 +484,7 @@
     <ClInclude Include="KeyItem.h" />
     <ClInclude Include="Locker.h" />
     <ClInclude Include="CaptureMode.h" />
+    <ClInclude Include="CaptureAudio.h" />
     <ClInclude Include="CaptureTours.h" />
     <ClInclude Include="CaptureImage.h" />
     <ClInclude Include="CaptureBenchmark.h" />

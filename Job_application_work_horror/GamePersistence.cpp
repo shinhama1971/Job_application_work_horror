@@ -4,6 +4,7 @@
 // ============================================================================
 
 #include "Game.h"
+#include "CaptureAudio.h"
 #include "CaptureMode.h"
 
 #include <cmath>
@@ -30,7 +31,7 @@ namespace Core
         }
     }
 
-    // 設定の音量に、ポーズ中は42%、自動撮影中は0をかけて全体の音量にしている
+    // 設定の音量に、ポーズ中は42%、自動撮影中は0をかけて全体の音量にしている（撮影の動画に音を入れるときは1。CaptureAudio）
     void Game::ApplyAudioVolume(bool paused)
     {
         if (!m_SoundReady)
@@ -40,6 +41,12 @@ namespace Core
 
         const float pauseScale = paused ? PausedVolumeScale : 1.0f;
         // 自動撮影モードは裏で動かすため、音を出していない。
+        // 動画に音を入れるときは、音量を設定に関係なく1にして写し取り、スピーカーへの出力だけを写し取りのエフェクトが消している（CaptureAudio）
+        if (Tools::CaptureAudio::IsAvailable())
+        {
+            m_Sound.SetMasterVolume(1.0f);
+            return;
+        }
         const float captureScale = Tools::CaptureMode::IsActive() ? 0.0f : 1.0f;
         m_Sound.SetMasterVolume(
             m_Settings.GetVolumeScale() * pauseScale * captureScale);

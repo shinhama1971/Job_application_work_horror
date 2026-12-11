@@ -23,6 +23,7 @@
 #include "Locker.h"
 #include "Player.h"
 #include "Scene.h"
+#include "CaptureAudio.h"
 #include "VideoWriter.h"
 
 #include <SimpleMath.h>
@@ -98,6 +99,7 @@ namespace
     // 2面の道順で、最後の停電を始めたか
     bool g_FinalSequenceRequested = false;
     bool g_Recording = false;   // 1面・2面を見て回っている間だけ動画に書き出している
+    int g_AudioPeak = 0;        // 動画に書いた音のいちばん大きな値（記録に残し、無音になっていないか確かめる）
     // 動画に書き出したフレーム数
     int g_FramesWritten = 0;
     // 見て回り終えてから終了するまでの残りフレーム数（最後のスクリーンショットを確実に保存するため）。
@@ -759,12 +761,15 @@ namespace Tools::CaptureMode
         if (!g_VideoTried)
         {
             g_VideoTried = true;
+            // ゲームの音を写し取れるときは、音のトラックも足している（CaptureAudio。音の出力がない PC では映像だけ）
+            const UINT audioRate = CaptureAudio::IsAvailable() ? CaptureAudio::SampleRate : 0;
             if (!g_Video.Open((g_OutputDirectory / L"プレイ動画.mp4").wstring(),
-                description.Width, description.Height, PlayVideoFps))
+                description.Width, description.Height, PlayVideoFps, audioRate))
             {
                 Abort("プレイ動画を開けません。");
                 return;
             }
+            Log(g_Video.HasAudio() ? "video with game audio (48kHz stereo AAC)" : "video without audio");
         }
 
         // バックバッファをステージングテクスチャへコピーし、CPUから読める状態にしてから書き出している
@@ -783,6 +788,29 @@ namespace Tools::CaptureMode
             return;
         }
         ++g_FramesWritten;
+        // このコマの間に鳴った音を、ちょうど1コマ分（1/30 秒）だけ作らせて、同じ時刻に書いている
+        if (g_Video.HasAudio())
+        {
+            static std::vector<int16_t> audio;
+            static bool reportedShortAudio = false;
+            const bool complete = CaptureAudio::CaptureFrame(audio);
+            if (!complete && !reportedShortAudio)
+            {
+                reportedShortAudio = true;
+                Log("audio was short at frame " + std::to_string(g_FramesWritten) + " (filled with silence)");
+            }
+            if (audio.empty() || !g_Video.WriteAudio(audio.data(), static_cast<UINT>(audio.size() / CaptureAudio::Channels)))
+            {
+                context->Unmap(g_Staging.Get(), 0);
+                Abort("プレイ動画に音を書き込めません。");
+                return;
+            }
+            // 終わりに記録へ残す、音のいちばん大きな値（0 なら無音の動画になっている）
+            for (const int16_t value : audio)
+            {
+                g_AudioPeak = (std::max)(g_AudioPeak, std::abs(static_cast<int>(value)));
+            }
+        }
         // 予約されたスクリーンショットがあれば、同じ画面をPNGでも保存している
         if (g_PendingShot != nullptr)
         {
@@ -810,7 +838,8 @@ namespace Tools::CaptureMode
     {
         if (g_Active)
         {
-            Log("shutdown, video frames = " + std::to_string(g_FramesWritten));
+            Log("shutdown, video frames = " + std::to_string(g_FramesWritten) +
+                (g_Video.HasAudio() ? ", audio peak = " + std::to_string(g_AudioPeak) + " / 32767" : std::string()));
         }
         if (!g_Video.Close())
         {
