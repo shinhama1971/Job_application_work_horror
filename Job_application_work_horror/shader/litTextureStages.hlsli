@@ -8,6 +8,9 @@
 #ifndef SIGNAL_LOST_LIT_TEXTURE_STAGES_HLSLI
 #define SIGNAL_LOST_LIT_TEXTURE_STAGES_HLSLI
 
+// main より前に決めている値・関数・部品（litTextureShared.hlsli）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "litTextureShared.hlsli"
+
 // 建物の壁に残る水の跡：西棟の水が引いた柱の根元の湿り、1面の濁流が這い上がった跡、2面の血の手形の異変。
 // color に色を掛け、濡れて光る度合い（wetness）を強めている
 void ApplyWallWaterMarks(LIT_PS_IN input, inout float4 color, inout float wetness)

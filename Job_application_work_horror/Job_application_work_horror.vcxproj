@@ -78,7 +78,7 @@
       <WarningLevel>Level4</WarningLevel>
       <AdditionalOptions>/utf-8 /wd4828 /wd4010 %(AdditionalOptions)</AdditionalOptions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;_DEBUG;ENABLE_IMGUI;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;ENABLE_IMGUI;ENABLE_LAYOUT_EDITOR;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <!-- .cpp を CPU のコア数だけ並べてコンパイルする（/MP）。ヘッダーを変えたときのビルドが大きく速くなる -->
@@ -104,7 +104,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;ENABLE_IMGUI;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <!-- .cpp を CPU のコア数だけ並べてコンパイルする（/MP）。ヘッダーを変えたときのビルドが大きく速くなる -->
@@ -129,7 +129,7 @@
       <WarningLevel>Level4</WarningLevel>
       <AdditionalOptions>/utf-8 /wd4828 /wd4010 %(AdditionalOptions)</AdditionalOptions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;ENABLE_IMGUI;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;ENABLE_IMGUI;ENABLE_LAYOUT_EDITOR;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <!-- .cpp を CPU のコア数だけ並べてコンパイルする（/MP）。ヘッダーを変えたときのビルドが大きく速くなる -->
@@ -164,12 +164,12 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;ENABLE_IMGUI;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <!-- .cpp を CPU のコア数だけ並べてコンパイルする（/MP）。ヘッダーを変えたときのビルドが大きく速くなる -->
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
-      <AdditionalIncludeDirectories>external\assimp\include;external\directxtk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>external\assimp\include;external\imgui;external\imgui\backends;external\directxtk\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>
     <Link>
@@ -211,24 +211,12 @@
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="CeilingLight.cpp" />
     <ClCompile Include="DebugUI.cpp" />
-    <ClCompile Include="external\imgui\imgui.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="external\imgui\imgui_draw.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="external\imgui\imgui_tables.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="external\imgui\imgui_widgets.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="external\imgui\backends\imgui_impl_dx11.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="external\imgui\backends\imgui_impl_win32.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
+    <ClCompile Include="external\imgui\imgui.cpp" />
+    <ClCompile Include="external\imgui\imgui_draw.cpp" />
+    <ClCompile Include="external\imgui\imgui_tables.cpp" />
+    <ClCompile Include="external\imgui\imgui_widgets.cpp" />
+    <ClCompile Include="external\imgui\backends\imgui_impl_dx11.cpp" />
+    <ClCompile Include="external\imgui\backends\imgui_impl_win32.cpp" />
     <ClCompile Include="ComputeShader.cpp" />
     <ClCompile Include="Door.cpp" />
     <ClCompile Include="ExitTrigger.cpp" />
@@ -264,6 +252,8 @@
     <ClCompile Include="PlayerFlashlight.cpp" />
     <ClCompile Include="ReflectionProbe.cpp" />
     <ClCompile Include="ScreenSpaceReflection.cpp" />
+    <ClCompile Include="SheenHistory.cpp" />
+    <ClCompile Include="SurfaceTextures.cpp" />
     <ClCompile Include="PostProcess.cpp" />
     <ClCompile Include="PostProcessBloom.cpp" />
     <ClCompile Include="Renderer.cpp" />
@@ -280,6 +270,7 @@
     <ClCompile Include="ShadowMap.cpp" />
     <ClCompile Include="AmbientOcclusion.cpp" />
     <ClCompile Include="DDGIVolume.cpp" />
+    <ClCompile Include="RayTracingScene.cpp" />
     <ClCompile Include="LightShafts.cpp" />
     <ClCompile Include="PointShadowMap.cpp" />
     <ClCompile Include="Sound.cpp" />
@@ -422,6 +413,8 @@
     <ClInclude Include="CubeMapGeometry.h" />
     <ClInclude Include="ReflectionProbe.h" />
     <ClInclude Include="ScreenSpaceReflection.h" />
+    <ClInclude Include="SheenHistory.h" />
+    <ClInclude Include="SurfaceTextures.h" />
     <ClInclude Include="PostProcess.h" />
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="RenderTexture.h" />
@@ -456,6 +449,7 @@
     <ClInclude Include="ShadowMap.h" />
     <ClInclude Include="AmbientOcclusion.h" />
     <ClInclude Include="DDGIVolume.h" />
+    <ClInclude Include="RayTracingScene.h" />
     <ClInclude Include="GIUpdateSettings.h" />
     <ClInclude Include="PointShadowMap.h" />
     <ClInclude Include="Sound.h" />
@@ -554,6 +548,7 @@
     <ClInclude Include="shader\pointShadow.hlsli" />
     <ClInclude Include="shader\figureShadow.hlsli" />
     <ClInclude Include="shader\rayReflection.hlsli" />
+    <ClInclude Include="shader\rayTracingBvh.hlsli" />
     <ClInclude Include="shader\viewModel.hlsli" />
     <ClInclude Include="shader\figureVolume.hlsli" />
     <ClInclude Include="shader\screenAmbientOcclusion.hlsli" />
@@ -568,6 +563,10 @@
     <ClInclude Include="shader\litTextureStages.hlsli" />
     <ClInclude Include="shader\eyeAdaptation.hlsli" />
     <ClInclude Include="shader\puddleReflection.hlsli" />
+    <ClInclude Include="shader\wetFloorInputs.hlsli" />
+    <ClInclude Include="shader\samplerState.hlsli" />
+    <ClInclude Include="shader\litTextureShared.hlsli" />
+    <ClInclude Include="shader\crtOverlayInputs.hlsli" />
     <ClInclude Include="shader\waterDrips.hlsli" />
     <ClInclude Include="shader\corridorFloodWaveConfig.hlsli" />
     <ClInclude Include="shader\corridorFloodWave.hlsli" />
@@ -596,6 +595,7 @@
     <ClInclude Include="shader\crtOverlayParts.hlsli" />
     <ClInclude Include="shader\lightShaftSegment.hlsli" />
     <ClInclude Include="shader\surfaceDetail.hlsli" />
+    <ClInclude Include="shader\surfaceTextures.hlsli" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="shader\wetFloorPS.hlsl">

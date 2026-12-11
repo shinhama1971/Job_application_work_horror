@@ -10,7 +10,7 @@
 
 #include "common.hlsl"
 
-SamplerState g_SamplerState : register(s0);
+#include "samplerState.hlsli"
 
 #include "fastNoise.hlsli"
 #include "flashlightShadow.hlsli"

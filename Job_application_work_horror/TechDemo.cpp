@@ -9,6 +9,7 @@ namespace Tools::TechDemo
         // デバッグ画面で選んだ方式（-1 なら選んでいない）
         int g_ShadowModeOverride = -1;
         int g_ReflectionMethodOverride = -1;
+        int g_RayTracingOverride = -1;
     }
 
     ReflectionMethod GetReflectionMethod()
@@ -37,5 +38,19 @@ namespace Tools::TechDemo
     void SetReflectionMethodOverride(int method)
     {
         g_ReflectionMethodOverride = method;
+    }
+
+    bool UseRayTracedReflections()
+    {
+        if (!Tools::CaptureMode::UsesRayTracing())
+        {
+            return false;
+        }
+        return g_RayTracingOverride != 0;
+    }
+
+    void SetRayTracingOverride(int enabled)
+    {
+        g_RayTracingOverride = enabled;
     }
 }

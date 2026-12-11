@@ -11,6 +11,14 @@
 #ifndef FIGURE_SHADOW_INCLUDED
 #define FIGURE_SHADOW_INCLUDED
 
+// 面を描くシェーダーでは、UnseenFigure と GetMistEyePosition を waterCaustics.hlsli・horrorMist.hlsli から読み込んでいる
+// （このファイルだけを開いても読めるように。二重には読まない）。自分で用意する光の筋の Compute Shader は、読み込む前に
+// SIGNAL_LOST_FIGURE_SHADOW_OWN_INPUTS を定義して、これを読まない
+#if !defined(SIGNAL_LOST_FIGURE_SHADOW_OWN_INPUTS)
+#include "waterCaustics.hlsli"
+#include "horrorMist.hlsli"
+#endif
+
 // 線分の長さの2乗と、平行かを見る値の下限（0で割らないため）
 #define SEGMENT_MIN_LENGTH_SQ 1e-5f
 

@@ -9,6 +9,7 @@
 #include "Application.h"
 #include "Game.h"
 #include "Player.h"
+#include "SheenHistory.h"
 #include "TechDemo.h"
 #include "Utility.h"
 #include "Wall.h"
@@ -391,6 +392,7 @@ void Ground::Draw(Camera* cam)
 	// 比較用の描画設定で「床全体で計算」を選んでいるときは、前の方式（床の全部の画素で水たまりを計算し、メッシュは描かない）にしている
 	const bool drawsPuddleMeshes = puddleMeshMode != Tools::TechDemo::PuddleMeshMode::FullFloor;
 	wetFloor.WaterSurfaceLevel = static_cast<float>(drawsPuddleMeshes ? WaterLevel::DryFloor : WaterLevel::Near);
+	wetFloor.SurfaceInfo = DirectX::SimpleMath::Vector4(m_FloorSheen, 0.0f, 0.0f, 0.0f);
 	devicecontext->UpdateSubresource(
 		m_WetFloorBuffer.Get(), 0, nullptr, &wetFloor, 0, 0);
 	// ピクセルシェーダーのb10へ設定している
@@ -399,6 +401,14 @@ void Ground::Draw(Camera* cam)
 	// 水たまりの表をb13へ設定している
 	ID3D11Buffer* puddleCellBuffer = m_PuddleCellBuffer.Get();
 	devicecontext->PSSetConstantBuffers(PuddleCellBufferSlot, 1, &puddleCellBuffer);
+
+	// プレイヤーの視点で描くときだけ、床のつやの反射の色を履歴の画像（描き先の2枚目）にも書かせている（SheenHistory）
+	Effect::SheenHistory* sheenHistory = Core::Game::GetInstance()->GetSheenHistory();
+	const bool writesSheenHistory = sheenHistory != nullptr && cam == Core::Game::GetInstance()->GetCamera();
+	if (writesSheenHistory)
+	{
+		sheenHistory->BindForFloor();
+	}
 
 	devicecontext->DrawIndexed(
 		(UINT)m_Indices.size(),	// 描くインデックスの数
@@ -409,6 +419,10 @@ void Ground::Draw(Camera* cam)
 	if (drawsPuddleMeshes)
 	{
 		DrawWaterSurfaces(cam, false, &wetFloor);
+	}
+	if (writesSheenHistory)
+	{
+		sheenHistory->UnbindFromFloor();
 	}
 
 	// 天井からの水滴と、足元の波紋を描いている

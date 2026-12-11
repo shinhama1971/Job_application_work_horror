@@ -165,4 +165,46 @@
 #define PUDDLE_SHALLOW_MASK_GAIN 1.6f
 #define PUDDLE_SHALLOW_ROUGHNESS_WEIGHT 0.35f
 
+// 【実験】乾いた床のつや（湿った床・ワックスがけの床）。水たまりの外の床にも、天井の照明をぼやけた光として映す。
+// 1 で使う、0 で使わない（使わないときは前と同じ絵になる）
+#define FLOOR_SHEEN_ENABLED 1
+// つやのむら：大きなノイズで、よく湿った所と乾いた所を分ける
+#define FLOOR_SHEEN_NOISE_SCALE 0.06f
+#define FLOOR_SHEEN_NOISE_SEED 71.0f
+#define FLOOR_SHEEN_PATCH_START 0.30f
+#define FLOOR_SHEEN_PATCH_END 0.75f
+// むらの乾いた所でも、少しだけつやを残す
+#define FLOOR_SHEEN_PATCH_MIN 0.35f
+// 荒さ（0=鏡、1=ぼやけた反射）。水たまり（0.18〜）より粗くし、照明が形ではなく光のにじみとして映るようにする
+#define FLOOR_SHEEN_ROUGHNESS 0.62f
+// よく湿った所ほど荒さを下げる幅
+#define FLOOR_SHEEN_ROUGHNESS_NOISE 0.20f
+// 映り込みの強さ：真上から見たときと、浅い角度で見たときに映る割合
+#define FLOOR_SHEEN_FACE 0.06f
+#define FLOOR_SHEEN_GRAZING 0.42f
+// 床の凹凸を、反射の向きにどれだけ混ぜるか（少し混ぜて、光のにじみをざらつかせる）
+#define FLOOR_SHEEN_NORMAL_DETAIL 0.25f
+// 霧の中のつや：つやが床に足した明るさ（照明・扉の光の映り込み）のうち、霧（距離の霧と床の近くの霧）で消える分を残す割合。
+// 反射の後に霧を掛けているので、赤い廊下のように霧が濃い所では、つやがほとんど消えていた。
+// 霧の中でも明るい光はにじんで見えるので、明るくなった分だけを残している（暗い映り込みは霧に沈めたまま）
+#define FLOOR_SHEEN_FOG_RETAIN 0.6f
+// 床の近くを流れるもやを、つやの強さに合わせて薄める割合（水たまりの PUDDLE_REFLECTION_MIST_REDUCTION と同じ考え方）。
+// 赤い廊下でつやを消していたのは、霧よりも、懐中電灯の光の中で白く浮かぶこのもやだった（つやの強さ 0.3〜0.5 の所で、もやを4〜6割薄める）
+#define FLOOR_SHEEN_MIST_REDUCTION 1.2f
+// 時間方向に混ぜるつや（SheenHistory）：
+// ・光線をゆがめるノイズの位置を、フレームごとにずらす。フレームの番号を数える速さ、ずらし方（R2 数列。続けて出しても偏らない）、
+//   ずらす広さ（ノイズの座標で。ノイズの1目より十分広く）
+#define SHEEN_TEMPORAL_FRAMES_PER_SECOND 60.0f
+#define SHEEN_TEMPORAL_SEQUENCE float2(0.7548776662f, 0.5698402910f)
+#define SHEEN_TEMPORAL_OFFSET_RANGE 23.0f
+// ・前のフレームの値を混ぜる割合（大きいほどなめらかで、変化への追従は遅い。0.85 で約7フレーム分を平均する）
+#define SHEEN_HISTORY_WEIGHT 0.85f
+// ・残像を抑えるため、前のフレームの値を、今の値のこの倍率の範囲に収める（懐中電灯を急に動かしたときに、古い明るさを長く残さない）。
+//   暗い所で範囲が0にならないよう、上に足す小さな幅も持たせている
+#define SHEEN_HISTORY_MIN_RATIO 0.4f
+#define SHEEN_HISTORY_MAX_RATIO 2.5f
+#define SHEEN_HISTORY_CLAMP_FLOOR 0.02f
+// ・履歴の a がこれより大きい画素だけ、前のフレームの値がある（消した画素は 0）
+#define SHEEN_HISTORY_VALID_ALPHA 0.5f
+
 #endif

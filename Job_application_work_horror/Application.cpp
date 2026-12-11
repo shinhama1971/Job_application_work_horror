@@ -391,7 +391,7 @@ LRESULT CALLBACK Application::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
     // ゲームは常に全画面なので、別のウィンドウへ切り替えたときは最小化している。
     // isMessageBoxShowedは、終了確認の表示中に最小化しないためのフラグ。
     static bool isMessageBoxShowed = false;
-    // Debug構成ではImGuiが先にメッセージを受け取り、使った場合はここで処理を終えている。
+    // ImGuiが先にメッセージを受け取り、使った場合はここで処理を終えている。
     if (Debug::UI::HandleWindowMessage(hWnd, uMsg, wParam, lParam))
     {
         return 1;

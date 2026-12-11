@@ -260,6 +260,32 @@ bool Wall::GetReflectionProxy(ReflectionProxy& proxy) const
     return true;
 }
 
+// 反射のレイトレーシング（BVH）に、見た目の形（箱かモデル）をそのまま入れている。
+// 箱で映す小物と違い、建物の壁・天井・床板も、本物の形で映る。見えない物・崩れている途中の物・半透明の物・鏡は入れない
+bool Wall::GetRayTracingInstance(RayTracingInstance& instance) const
+{
+    if (!m_Visible || m_Dissolve > 0.0f || m_IsMirror || m_SurfaceMaterial.Diffuse.w < OpaqueAlpha || m_Indices.empty())
+    {
+        return false;
+    }
+    instance.World = MakeWorldMatrix();
+    instance.Vertices = &m_Vertices;
+    instance.Indices = &m_Indices;
+    instance.PartSplit = m_GlowIndexStart;
+    instance.IndexCount = static_cast<unsigned int>(m_Indices.size());
+    // モデルの見た目は頂点の色で色を付けているので、マテリアルの色は白（UploadMaterial と同じ）
+    const Color diffuse = m_VisualModel.empty() ? m_SurfaceMaterial.Diffuse : Color(1.0f, 1.0f, 1.0f, 1.0f);
+    const float weathering = m_SurfaceMaterial.WeatheringSurface ? 1.0f : 0.0f;
+    const Color albedo(diffuse.x, diffuse.y, diffuse.z, weathering);
+    instance.Albedo[0] = albedo;
+    instance.Albedo[1] = albedo;
+    // 光らない部位（照明の枠・笠）と、光る部位（レンズ・電球。箱なら全体）
+    instance.Emission[0] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+    instance.Emission[1] = Color(m_SurfaceMaterial.Emission.x * m_EmissionScale,
+        m_SurfaceMaterial.Emission.y * m_EmissionScale, m_SurfaceMaterial.Emission.z * m_EmissionScale, 0.0f);
+    return true;
+}
+
 // 箱を描いている（非表示なら何もしない）
 void Wall::Draw(Camera* cam)
 {
@@ -556,6 +582,20 @@ void Wall::SetSurfaceFinish(float metallic, float roughness)
 {
     m_SurfaceMaterial.Metallic = metallic;
     m_SurfaceMaterial.Roughness = roughness;
+    if (m_Material != nullptr)
+    {
+        UploadMaterial();
+    }
+}
+
+// 貼る細かい凹凸の画像の種類を、マテリアルの値として変えている（変わらなければ送り直さない）
+void Wall::SetSurfaceKind(float kind)
+{
+    if (m_SurfaceMaterial.SurfaceKind == kind)
+    {
+        return;
+    }
+    m_SurfaceMaterial.SurfaceKind = kind;
     if (m_Material != nullptr)
     {
         UploadMaterial();

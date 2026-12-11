@@ -21,7 +21,7 @@ color rockColor     0.15  0.15  0.14   rough 0.85    # 苔のない岩
 color concrete      0.34  0.36  0.33                 # 研究所の打ちっぱなしのコンクリート
 color trimColor     0.075 0.08  0.075  rough 0.70    # 階の境目の帯
 color darkMetal     0.24  0.25  0.24   metal 0.50 0.75    # 扉の枠・アンテナ・街灯の柱（錆びて黒ずんだ鉄）
-color doorColor     0.30  0.13  0.07   rough 0.58    # 研究所の扉（1面の扉と同じ木の色。Door.cpp の DoorWoodColor）
+color doorColor     0.30  0.13  0.07   rough 0.58  surface wood    # 研究所の扉（1面の扉と同じ木の色と木の凹凸。Door.cpp の DoorWoodColor）
 color glass         0.015 0.02  0.022  rough 0.08    # 暗い窓
 color windowLit     0.95  0.70  0.42                 # 明かりのついた窓（2階）
 color signColor     0.42  0.42  0.38   rough 0.70    # 入口の横の銘板

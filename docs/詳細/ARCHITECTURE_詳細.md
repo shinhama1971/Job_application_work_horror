@@ -193,6 +193,8 @@ DDGI と半解像度の光の筋は Game が単一所有し、型の定義は Ga
   「この名前の物はこう置き直す」という関数（`PropLayoutFile::PlacementBindings`）を `StageObjects` / `Stage2Objects` に覚えておき、
   読み直したときに `ReapplyPlacements` で呼び直します。プレイヤーの位置と spot から選んだ場所は、遊んでいる途中の状態なので置き直しません。
   `PropLayoutFile::FileChangeWatcher` が0.5秒ごとにファイルの更新時刻を調べ、Unity などで書き出されたら自動で読み直します（Debug構成）。1面で未保存の編集がある間は自動読み直しを保留し、F5 や Reload で明示的に読み直せます。
+- デバッグ画面（F1、`Debug::UI`）は Release と Debug の両方で `ENABLE_IMGUI` を定義してビルドし、配布する exe でも開けます。
+  配置のファイルを書き換える配置エディタだけは、Debug にだけ定義する `ENABLE_LAYOUT_EDITOR` で分けています。
 - Debug構成のデバッグ画面（F1）には `PropLayoutEditor` を出しています。クリックした位置から伸ばした光線と小物の箱の
   当たり判定（スラブ法）で選び、ImGuiで値を変えるとすぐWallへ当てはめます。`PropLayoutFile::Save` は書き戻す前に
   ファイルが編集開始時と同じ内容かを確認し、値の変わった行だけを書き換えます（複製した小物は元の行の後ろへ足し、消した小物の行は消します）。
@@ -452,15 +454,16 @@ Debug構成では ImGui の Shader debug view で「Light tiles」を選ぶと�
 - 雨漏りの `AddLeak` で作る水滴は、雨漏り1か所につき片方の水滴だけ、近くで着水した瞬間にその位置から音を鳴らします。西棟の環境音の水滴も同じ音源を使い、音量は `Stage1WestWing` で調整します。
 - プレイヤーの水音は、波紋と同じ足元の判定と `PlayerMovement::IsSprinting` で、歩き用・走り用の短い音を選びます。`WaterEffectSystem::IsInsidePuddle` は床のシェーダーと同じマス目・向き・岸のゆがみから、水面の濃さが半分以上の場所を水たまりとします。音源は `tools/generate-water-steps.ps1` で、BigSoundBank の実録から一歩ずつ切り出します。人影・見えない足跡は従来の水音を使い、2面の危険度に渡す歩きと走りの強さも従来どおりです。
 
-**反響（リバーブ）**：`Sound` は、リバーブのエフェクト（`XAudio2CreateReverb`、出力2チャンネル）を掛けたモノラル入力のサブミックスボイス（`m_pReverbVoice`）を作り、反響させる音（`Sound::UsesReverb`。環境音のループ・心拍・呼吸・ラジオ・雨・拾った音以外）のソースボイスを、マスタリングボイスと反響のサブミックスボイスの2か所へ送る（`CreateCueVoice`・`PlayAt`）。位置なしの音の送る量は `UpdateReverb`、位置付きの音は `ApplySpatialMix` から呼ぶ `ApplySpatialReverbSend`（遠いほど多く、さえぎる物があると少し減らす）で決める。響き方（`ReverbEnvironment`：送る量・響きの長さ・最初の反射の遅れ・部屋の大きさ）は、`Game::Update` が約0.2秒ごとに `ReverbProbe::Measure`（`Renderer::GetRoomOcclusion` の壁の長方形へ水平に16本の光線を当てる）で求めて `Sound::SetReverbEnvironment` で渡し、`Sound::UpdateReverb` が約0.5秒かけて近づける。エフェクトの値は、I3DL2 の石の廊下の値をもとに響きの長さと最初の反射の遅れだけを変えて `ReverbConvertI3DL2ToNative` で変換し、変化が一定より大きいときだけ `SetEffectParameters` で送り直す。リバーブを作れない環境では、反響なしで鳴らす。
+**反響（リバーブ）**：`Sound` は、リバーブのエフェクト（`XAudio2CreateReverb`、出力2チャンネル）を掛けたステレオ入力のサブミックスボイス（`m_pReverbVoice`）を作り（モノラル入力にすると、リバーブの出力の片方に初期化されていないメモリが混ざり、起動によっては大きな音が鳴り続けたため。12月5日に直した）、反響させる音（`Sound::UsesReverb`。環境音のループ・心拍・呼吸・ラジオ・雨・拾った音以外）のソースボイスを、マスタリングボイスと反響のサブミックスボイスの2か所へ送る（`CreateCueVoice`・`PlayAt`）。素材のどのチャンネルも反響の左右へ同じ量で送る（`SetReverbSend`）。位置なしの音の送る量は `UpdateReverb`、位置付きの音は `ApplySpatialMix` から呼ぶ `ApplySpatialReverbSend`（遠いほど多く、さえぎる物があると少し減らす）で決める。響き方（`ReverbEnvironment`：送る量・響きの長さ・最初の反射の遅れ・部屋の大きさ）は、`Game::Update` が約0.2秒ごとに `ReverbProbe::Measure`（`Renderer::GetRoomOcclusion` の壁の長方形へ水平に16本の光線を当てる）で求めて `Sound::SetReverbEnvironment` で渡し、`Sound::UpdateReverb` が約0.5秒かけて近づける。エフェクトの値は、I3DL2 の石の廊下の値をもとに響きの長さと最初の反射の遅れだけを変えて `ReverbConvertI3DL2ToNative` で変換し、変化が一定より大きいときだけ `SetEffectParameters` で送り直す。リバーブを作れない環境では、反響なしで鳴らす。
 
 ### デバッグ画面の「技術の比較（発表用）」
 
-講評会の「DDGI や ACES を、デバッグの状態で調整できるように」「なぜ入れたかを伝えられるように」への対応。`DebugUI.cpp` の `DrawTechniqueComparison` が、デバッグ画面（Debug 版の F1）の一番上に出す。
+講評会の「DDGI や ACES を、デバッグの状態で調整できるように」「なぜ入れたかを伝えられるように」への対応。`DebugUI.cpp` の `DrawTechniqueComparison` が、デバッグ画面（Release・Debug の F1）の一番上に出す。
 
 - DDGI：使う・使わない（`Debug::UI::IsGlobalIlluminationEnabled`）と、間接光の強さ（`GetGlobalIlluminationIntensity`。`GameRendering.cpp` が `DDGIVolume::SetIndirectIntensity` へ渡し、`DDGIParameters` の空いていた余白 `IndirectIntensity` で `ddgiApplyCS.hlsl` が間接光に掛ける）。
 - トーンマッピング：ACES・Reinhard・以前の曲線・なし（`PostProcess::SetToneMapMode`）と自動露出。`toneMapPS.hlsl` と同じ式で、灰色の明るさの曲線を ImGui の線で描く。
 - 懐中電灯の影（PCSS・硬い影・なし）と水たまりの反射（レイ反射・SSR・キューブマップ・なし）：`Tools::TechDemo::SetShadowModeOverride`・`SetReflectionMethodOverride` で切り替える。`ShadowMap` は `TechDemo::GetShadowMode()` を読む。撮影・計測の `--reflection` は、デバッグ画面より優先する。
+- 霧（12月7日）：「霧を使う」と、距離の霧・床の近くの霧・流れるもや・光の筋の倍率（0〜3、1 が本編）。`Debug::UI::ApplyTuning` が `Renderer::SetFogTuning` へ渡し、b7 の `DEBUG_VIEW_BUFFER`（32 → 48バイト）の `DistanceFogScale`・`HeightFogScale`・`MistScale`・`LightShaftScale` に入れる（変わったときだけ送る）。`horrorGrade.hlsli` の `GetHorrorDistanceFog`（掛けた後に 0〜1 に収める）と `GetHorrorHeightFogScale`、`horrorMist.hlsli` の `ApplyHorrorMist`（霧の量）と `GetLightShafts`（`GetLightShaftsUnscaled` を包む）が掛ける。b7 を別の値に借りる `lightningFigurePS.hlsl` は、読み込む前に `SIGNAL_LOST_NO_FOG_TUNING` を定義して倍率を 1 にする（同じ b7 の2つの定数バッファを同時に使うとコンパイルできないため）。コンパイル時のスイッチ `SIGNAL_LOST_FOG_ENABLED` はそのまま残している。
 - それぞれの横に、その段階の GPU の時間（`GpuTimer`）を出す。その場面で動いていなければ「この場面では動いていない」と出す。
 - 説明を日本語で出すため、`Debug::UI::Init` で Windows の日本語のフォント（メイリオ・游ゴシック・MS ゴシックの順に探す）を読む。見つからなければ ImGui の標準のフォントのまま。
 - Release 版では何も変わらない（強さは1、方式は既定）。
@@ -493,6 +496,8 @@ Debug構成では ImGui の Shader debug view で「Light tiles」を選ぶと�
   - 2面の処理：周回と時計・偽の扉は `Stage2SceneLoop.cpp`、足音で迫る影とロッカーは `Stage2SceneThreat.cpp`、信号盤は `Stage2ScenePuzzles.cpp`、毎フレームの進行（時間・進む先の明滅・異変・ロッカー・充電器・証拠品・確認パネル）は `Stage2SceneProgress.cpp`。
   - 描画の土台：床の水たまり・雨漏り・浸水した範囲のメッシュは `GroundWaterSurfaces.cpp`（床本体は `Ground.cpp`）、描画の状態・定数バッファ・描画先の作成は `RendererPipeline.cpp`（デバイスと毎フレームの処理は `Renderer.cpp`）、ブルームと自動露出は `PostProcessBloom.cpp`（画面効果の本体は `PostProcess.cpp`）、監視カメラの映像の描画と異変は `StageSurveillanceFeeds.cpp`。
   - シェーダー：`litTexturePS.hlsl` の壁と天井の表面（汚れ・古さ・凹凸・水の筋）は `wallSurface.hlsli`、`wetFloorPS.hlsl` の床の古さ・水たまりの反射・水滴の輪は `floorAgeing.hlsli`・`puddleReflection.hlsli`・`waterDrips.hlsli`。`crtOverlayPS.hlsl` の画面効果の値と小さな関数は `crtOverlayParts.hlsli`。`wetFloorPS.hlsl` の main は、床の材質・水たまりの範囲・波の法線・天井の照明・懐中電灯を `wetFloorStages.hlsli` の関数に、`litTexturePS.hlsl` の main は、壁に残る水の跡・天井の照明・懐中電灯を `litTextureStages.hlsli` の関数に分けている（命令の数は分ける前と同じ）。元の場所で読み込んでいるので、コンパイル結果は分ける前と同じです。
+  - 単独で開ける部品（12月7日）：`puddleReflection.hlsli` は、使う部品（`common.hlsl`・`wetFloorInputs.hlsli`・`fastNoise.hlsli`・`flashlightLighting.hlsli`・`waterCaustics.hlsli`・`roomOcclusion.hlsli`・`horrorGrade.hlsli`・`horrorMist.hlsli`・`figureShadow.hlsli`・`rayReflection.hlsli`・`figureVolume.hlsli`）を `wetFloorPS.hlsl` と同じ順に自分で読み込む。床のテクスチャとサンプラー（t0・s0）、濡れた床の定数バッファ（b10 の `WetFloorBuffer`）、`FLOOR_FLAG_THRESHOLD` は `wetFloorPS.hlsl` から `wetFloorInputs.hlsli` へ移した。`common.hlsl` には二重読み込みの防ぎ（`SIGNAL_LOST_COMMON_HLSL`）を足した。これで、このファイルだけを開いても Visual Studio の IntelliSense が「宣言されていません」を出さない。床のシェーダーから読むときは、どれもすでに読み込んだ後なので何も増えない（60個の .cso のうち59個はバイト単位で同じ、`wetFloorPS.cso` は命令が同じで、定数バッファの宣言の順番だけが違う）。
+  - 全部の部品を単独で開けるようにした（12月7日）：shader の 55個の .hlsli は、どれもそのファイルだけを読み込む試しのシェーダーが fxc でコンパイルできる。決まりは「使う名前の出どころを自分で読み込む（どれも二重読み込みの防ぎ付きなので、読み込む側には何も増えない）」。読み込む側だけが宣言していた物は、順番を変えずに部品へ移した：面の画像のサンプラー（s0）は `samplerState.hlsli`（`litTexturePS`・`wetFloorPS`・`mirrorPS`・`viewModel*PS` が読む。`rayReflection`・`pbrLighting`・`pointShadow` も読む）、壁のシェーダーの main より前（入力・定数・異変の手形・`LIT_PS_IN`）は `litTextureShared.hlsli`（`litTextureStages`・`wallSurface` も読む。`wallSurface` は `litTextureShared` から読まれる側でもあるが、防ぎで1回だけになる）、床の `LIT_PS_IN`・水面の細かさの値・`Hash21`・`ValueNoise` は `wetFloorInputs.hlsli`、画面効果の画像とサンプラーは `crtOverlayInputs.hlsli`、自動露出の結果のバッファ `AutoExposureState` は `eyeAdaptation.hlsli`。防ぎのなかった `flashlightShadow.hlsli`・`breathingWallDeform.hlsli` に防ぎを足した。`figureShadow.hlsli` は、自分で `UnseenFigure` と `GetMistEyePosition` を用意する `lightShaftsCS.hlsl` だけ `SIGNAL_LOST_FIGURE_SHADOW_OWN_INPUTS` を定義して、面を描く側の部品を読まない。コンパイル結果：57個の .cso はバイト単位で同じ、`crtOverlayPS`・`exposurePS`・`lightShaftsCS` は逆アセンブルの命令が同じ（変更前の .cso にだけ Debug 版のデバッグ情報が付いていた差）。
 
 ## 検証
 
@@ -596,3 +601,31 @@ C++ は、プロジェクトの中の `.cpp` を `/MP` で並べてコンパイ�
 - 森の研究所の扉は、`Door` クラスではなく、`Wall` の見た目のモデル `door`（`WallVisualModel.cpp`。1面の `Door` と同じ `door.fbx`）で描く。開かず、玄関の調べる点（`LabEntrance`）はそのまま。
 - `ForestBackdrop::Shot` に `Via`（2次のベジェ曲線の制御点）・`Curved`・`Lightning` を足した。`IntroScene` の場面の表は書き換えていない（足した値は既定で直線・稲光なし）。
 - 稲光の光 `ForestLightning` は `ForestScene.cpp` の中から `ForestLightning.h` へ移し、範囲と色を `SetLight` で渡すようにした（森の場面の見え方は同じ）。
+
+## 壁・鉄・木・塗装の細かい凹凸（SurfaceTextures と surfaceTextures.hlsli。surface-normalmap ブランチ）
+
+- `Effect::SurfaceTextures::Init`（`Game::Init`、`SheenHistory` の後）：`assets/texture/surface/{concrete,metal,wood,paint}_{normal,mask}.png` を stb_image で読み、段が材質（0 = コンクリート、1 = 鉄、2 = 木、3 = 塗装）のテクスチャ配列を2つ作る（R8G8B8A8_UNORM、`MipLevels = 0`、`GENERATE_MIPS`）。各段のミップ0へ `UpdateSubresource` で書き、`GenerateMips` で縮小画像を作る。読めなければ、1画素の「平らで何も変えない」配列を代わりに設定する（何も設定しないとシェーダーが 0 を読み、法線が壊れるため）。
+- `Bind`（`Game::Draw` の本描画の前、`FigureVolumes::Bind` の後）：t28（法線と高さ）・t29（くぼみ・粗さ・色・錆）をピクセルシェーダーへ設定する。番号は `renderingConfig.hlsli` の `SIGNAL_LOST_SURFACE_*_TEXTURE_SLOT`。
+- 画像の中身：normal は RGB = 面に沿った座標の法線（0〜1 に詰めた値。G は画像の行が増える向きが正）、A = 高さ。mask は R = くぼみの暗さ、G = 粗さの増減（0.5 で変えない）、B = 色の濃淡（0.5 で変えない）、A = 錆の細かいまだら。
+- `SampleSurfaceDetail`（`shader/surfaceTextures.hlsli`）：面の向きの絶対値の8乗を重みにした3方向の投影。重みが 0.01 以下の方向は読まない（壁は1方向だけ読む）。分岐の中で読むので、uv の画面の微分は分岐の外で求め、`SampleGrad` に渡している。面の向きが負の軸では、uv の x と法線の x を一緒に反転する。法線は `float3(tn.xy + base.zy, abs(tn.z) * base.x)` の形（ホワイトアウト）で元の法線に重ね、3方向を `zyx`・`xzy`・`xyz` に並べ替えて混ぜる。縮小画像で短くなった法線の長さ `L` から `(1 - L) / L × 0.6` を粗さの二乗に足す（Toksvig）。
+- `litTexturePS` での順番：汚れ → 古さ → 水の跡 → `GetMetalWear`（錆と擦れ傷）→ 計算の凹凸（`ApplyHeightToNormal`。鉄は左官のざらつき `GetProceduralSurfaceHeight` を画像の強さの分だけ消す）→ 画像の凹凸（金属らしさ 0.05 より大きい物は鉄、`WeatheringSurface` の建物はコンクリート、ほかの小物は貼らない）。鉄の錆の濃さは、`GetMetalWear` が金属らしさを下げた割合から求める。膨らむ壁（`BREATHING_WALL_SURFACE`）は、膨らむ前の位置と向きで貼る。
+- 貼る画像の選び方：`MATERIAL` の詰め物だった1つを `SurfaceKind`（`SIGNAL_LOST_SURFACE_KIND_*`。0 自動・1 なし・2 コンクリート・3 鉄・4 木・5 塗装）にした。`ChooseSurfaceDetail` が段・画像1枚の大きさ・b7 の強さ・法線の倍率を返す。自動は「金属らしさ 0.05 より大きい → 鉄、`WeatheringSurface` → コンクリート、ほか → なし」。配置ファイルの `color 名前 r g b ... surface wood` を `PropLayoutFile` が `PropSurfaceFinish::SurfaceKind` に読み、`Wall::SetSurfaceKind` がマテリアルへ入れる（`surface` だけの色でも仕上げの表に入る。Unity のマップエディターは色の行の後ろの語を読まないので影響しない）。`Door` の本体は木（取っ手は自動に戻す）、`CeilingLight` の本体は塗装。光る面（光る色がある面）は、これまでどおり汚れも画像も付けない。
+- 強さ：定数バッファ b7 に `ConcreteDetailStrength`・`MetalDetailStrength`・`WoodDetailStrength`・`PaintDetailStrength`（48 → 64バイト）を足した。`Renderer::SetSurfaceDetailTuning` で設定し、デバッグ画面の「壁と鉄の細かい凹凸（法線マップ）」の欄が毎フレーム送る（変わらなければ送らない）。b7 を借りる稲光の人影と影の男のシェーダーは、自分の定数バッファを b7 に置いているので影響しない。
+- 塗装の鋼板の錆（`pbrLighting.hlsli` の `GetMetalWear`）：金属らしさが `RUST_FULL_METALLIC`（0.4）より低いほど、錆の出始めと濃くなるしきい値を最大 `RUST_PAINTED_SHIFT`（0.15）上げる。
+
+## 反射のレイトレーシング（RayTracingScene と rayTracingBvh.hlsli。raytracing ブランチの実験）
+
+- `Object::GetRayTracingInstance` で、物が自分の頂点・インデックス・ワールド行列・部位ごとの色と光る色を返す（`Wall`・`CeilingLight`・`Door` が実装）。インデックスの `[0, PartSplit)` が部位0、`[PartSplit, IndexCount)` が部位1。
+- `Effect::RayTracingScene::Update`（`Game::Draw` の `SubmitReflectionProps` の直後）：
+  1. 別のスレッドの構築が終わっていれば、ノードと三角形を IMMUTABLE の StructuredBuffer にして入れ替える。
+  2. 物ごとにワールド行列を比べ、30フレーム止まっている物だけを1段目に入れる。行列・頂点の配列の場所と数（形の見分けの値 `Identity`）から全体の値（FNV-1a）を作り、今の BVH と違えば `std::async` で作り直す。物ごとのワールド座標の三角形は `ObjectState` に `shared_ptr` で覚え、別のスレッドへはそれを渡すだけにしている。作った BVH には、物ごとの行列と `Identity` も一緒に覚える。
+  3. 2段目：一度でも動いた物（`HasMoved`）のうち、1段目の写しがない・行列か `Identity` が今と違う物を集める（1フレーム64個まで、頂点4096個以下の物）。形の中身（頂点・インデックス）の値 `Shape` で BLAS を探し、なければ `MakeTriangles(単位行列)` → `BuildTree` で作り、溜めた配列（`m_BlasPool`）の後ろへ、子と三角形の番号をずらしてつなぐ（6万5千個を超えたら全部捨てて作り直す）。1段目に古い写しがある物は、その物の番号を「隠す」に入れる。
+  4. 材質のバッファ（物ごとに 部位2つ × 色・光る色）を毎フレーム `WRITE_DISCARD` で書く。1段目の物の番号の後ろに2段目の物の番号を続け、隠す物は光る色の w を 1 にする。
+  5. `UploadDynamic`：2段目の物のワールドの箱（BLAS の根の箱の8つの角を移して囲む）から、真ん中で分ける TLAS を作る（葉は2個以下）。物の置き方（`GpuInstance`、64バイト：ワールドから物の座標への行列の3行・BLAS の根・材質の番号の始まり）を TLAS の葉の順に並べ、TLAS のノードと一緒に DYNAMIC のバッファへ書く。BLAS を足したフレームだけ、溜めた配列を IMMUTABLE のバッファに作り直す。
+  6. t20（ノード）・t21（三角形）・t22（材質）・t23（BLAS のノード）・t24（BLAS の三角形）・t25（物の置き方）・t26（TLAS）をピクセルシェーダーへ設定する。使わないとき（反射の方式がレイ反射でない・`--raytracing off`・デバッグ画面で外した）は null。動いている物がないフレームは t23〜t26 を null にする。
+- `Effect::RayTracingScene::Invalidate`（`Game::ChangeScene` で前の場面の物を消した直後）：前の場面の1段目の BVH を外し、物の記録（`m_Objects`）と、作った BVH の物の並びを捨てる。作っている途中の前の場面の BVH は、`std::async` の future を捨てると終わるまで待つので、`m_DiscardedBuilds` に移して、作り終わったら片付ける（使わない）。物の記録は物の住所で引いているので、捨てないと、前の場面の物と同じ住所に作られた物を「動いた物」と取り違える。
+- 床のつやの時間方向の混ぜ込み（`Effect::SheenHistory`）：R16G16B16A16_FLOAT の画像2枚を交互に使う。`Game::Draw` で SSR の `Prepare` の後に `BeginFrame`（レイ反射のときだけ。今の画像を a = 0 で消し、前の画像を t27 に設定）、本描画の後に `EndFrame`。`Ground::Draw` はプレイヤーの視点のときだけ `BindForFloor`／`UnbindFromFloor` で、今の描き先の1枚目と深度はそのまま、2枚目に今の画像を付ける（ほかの物の描画中は付けない）。`wetFloorPS` は `main` を `ShadeWetFloor` と、2つの出力（`SV_Target0` 床の色、`SV_Target1` つやの反射の色）を返す包みに分け、つやの反射の色を static の `g_SheenHistoryOutput` に入れて書く。`ReadSheenHistory` は床の位置を `PreviousReflectionViewProjection` で前の画面へ戻し、a と前の深度（SSR と同じ許容幅）を確かめる。前の値があるときだけ `TraceRayReflection` の `grainOffset` をフレームごとに R2 数列でずらし、前の値を今の値の 0.4〜2.5倍に収めてから 0.85 の割合で混ぜる。`CreateBlendStates` は、2枚目を全部の設定で「重ねずにそのまま書く」にしている（`IndependentBlendEnable` が TRUE のため、決めないと書き込みのマスクが0になる）。場面を切り替えたら前の画像を使わない（`Invalidate`）。
+- ノード（32バイト）：`BoundsMin, LeftOrFirst, BoundsMax, Count`。Count が0なら内側のノードで、右の子は左の子の次。三角形（48バイト）：`V0, Surface, Edge1, PackedColor, Edge2`。
+- シェーダー：`IsRayTracingAvailable`（t20 の数が0なら使わない）→ `TraceRtScene` → `GetRtSceneSurfaceHit`。`TraceRtScene` は、1段目を `TraceRtTreeClosest`（スタック32段、近い子から先、1本で256ノードまで。隠す印の三角形は飛ばす）でたどり、t26 があれば `TraceRtInstancesClosest` で TLAS をたどる。TLAS の箱に当たった物ごとに、光線を物の座標へ変え（`TransformRtRay`。向きは正規化し直さないので、当たった距離はワールドの光線の距離のまま比べられる）、同じ `TraceRtTreeClosest` で BLAS をたどる（96ノードまで）。当たった面の向きは、ワールドから物の座標への行列の転置でワールドへ戻す。木のたどり方は、ノードと三角形の StructuredBuffer を引数で受け取り、1段目と BLAS で共通にしている。`TraceRoomReflection` は、BVH に当たればその面を照らし（点光源・懐中電灯・光る色）、当たらなければ前の部屋の形に当てる。環境マップの視差の補正も、当たった位置をそのまま使う。
+- 反射の中の影：`TraceRtSoftShadow` が、光源（半径6）と目の位置の懐中電灯（半径1.5）を円盤とみなし、円盤の中心をはさんで向かい合う2点へ `TraceRtSceneAny` を飛ばして、照らされている割合を返す（2点の向きは当たった位置のハッシュで回す。光線は光源の手前の余白に円盤の半径を足した所で止める）。`TraceRtSceneAny`（1段目、2段目の順に、スタックをたどり、どれか1つの三角形に当たった所でやめる。1段目は上限160ノード、超えたら照らされている扱い。動いている物も影を落とす）。`TraceRoomReflection` の点光源の繰り返しで、明るさが 0.02 を超える光源に最大2本、懐中電灯に1本（当たった面→目）飛ばす。始まりは面から 0.3 浮かせ、光源の手前 4.0（目の手前 2.0）で止める。荒さ 0.5 以上（床のつや）では飛ばさない。
+- `TraceRoomReflection` に `glowStretch` を足し、照明のにじみを、光線を含む縦の面の中だけ縮めて測って縦長にしている（`TraceRayReflection` が粗さと光線の上向きの成分から決める）。

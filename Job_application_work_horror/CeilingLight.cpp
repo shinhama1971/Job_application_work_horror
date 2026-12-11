@@ -214,6 +214,8 @@ void CeilingLight::Init()
     body.Specular = BodySpecular;
     body.Shininess = BodyShininess;
     body.TextureEnable = FALSE;
+    // 塗装した鋼板の細かい凹凸の画像（ゆず肌・塗膜の剥げ・傷。shader/surfaceTextures.hlsli）を貼る
+    body.SurfaceKind = SIGNAL_LOST_SURFACE_KIND_PAINT;
     m_BodyMaterial = std::make_unique<Material>();
     m_BodyMaterial->CreateRequired(body);
 
@@ -468,6 +470,48 @@ float CeilingLight::ApplyEventFlicker(float targetBrightness, float deltaTime)
         : EventOffBrightness;
 }
 
+// 発光パネルの光る色：通常は青白、故障した灯は黄緑がかった色、停電中は赤（非常灯）
+Color CeilingLight::ComputePanelEmission() const
+{
+    if (Core::Game::GetInstance()->IsPowerRestored())
+    {
+        if (m_IsWarmBulb && !m_IsFaulted)
+        {
+            // 暖かい白熱電球：橙がかった黄色で、電圧の揺れに合わせて少し沈む
+            const float warm = m_Brightness * GetWarmBulbSag();
+            return ScaleColor(WarmBulbPanelColor, warm);
+        }
+        if (m_IsFaulted)
+        {
+            return ScaleColor(FaultedPanelColor, m_Brightness);
+        }
+        return ScaleColor(PoweredPanelColor, m_Brightness);
+    }
+    return ScaleColor(EmergencyPanelColor, m_Brightness);
+}
+
+// 反射のレイトレーシング（BVH）に、器具の本体（部位0）と発光パネル（部位1）を入れている。
+// 色は頂点の色にマテリアルの色を掛けたもの（描画と同じ）。パネルは毎フレームの明るさで光るので、ちらつきや停電もそのまま映る
+bool CeilingLight::GetRayTracingInstance(RayTracingInstance& instance) const
+{
+    if (m_Indices.empty())
+    {
+        return false;
+    }
+    const Matrix rotation = Matrix::CreateFromYawPitchRoll(m_Rotation.y, m_Rotation.x, m_Rotation.z);
+    instance.World = Matrix::CreateScale(m_Scale) * rotation * Matrix::CreateTranslation(m_Position);
+    instance.Vertices = &m_Vertices;
+    instance.Indices = &m_Indices;
+    instance.PartSplit = static_cast<unsigned int>(m_BodyIndexCount);
+    instance.IndexCount = static_cast<unsigned int>(m_Indices.size());
+    instance.Albedo[0] = Color(BodyDiffuse.x, BodyDiffuse.y, BodyDiffuse.z, 0.0f);
+    instance.Albedo[1] = Color(PanelDiffuse.x, PanelDiffuse.y, PanelDiffuse.z, 0.0f);
+    const Color panel = ComputePanelEmission();
+    instance.Emission[0] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+    instance.Emission[1] = Color(panel.x, panel.y, panel.z, 0.0f);
+    return true;
+}
+
 // 本体を描き、続けて発光パネルを明るさに応じた色で光らせて描いている
 void CeilingLight::Draw(Camera* camera)
 {
@@ -489,30 +533,9 @@ void CeilingLight::Draw(Camera* camera)
     m_BodyMaterial->SetGPU();
     context->DrawIndexed(static_cast<UINT>(m_BodyIndexCount), 0, 0);
 
-    // 発光パネルの光る色：通常は青白、故障した灯は黄緑がかった色、停電中は赤（非常灯）
     MATERIAL panel{};
     panel.Diffuse = PanelDiffuse;
-    if (Core::Game::GetInstance()->IsPowerRestored())
-    {
-        if (m_IsWarmBulb && !m_IsFaulted)
-        {
-            // 暖かい白熱電球：橙がかった黄色で、電圧の揺れに合わせて少し沈む
-            const float warm = m_Brightness * GetWarmBulbSag();
-            panel.Emission = ScaleColor(WarmBulbPanelColor, warm);
-        }
-        else if (m_IsFaulted)
-        {
-            panel.Emission = ScaleColor(FaultedPanelColor, m_Brightness);
-        }
-        else
-        {
-            panel.Emission = ScaleColor(PoweredPanelColor, m_Brightness);
-        }
-    }
-    else
-    {
-        panel.Emission = ScaleColor(EmergencyPanelColor, m_Brightness);
-    }
+    panel.Emission = ComputePanelEmission();
     panel.TextureEnable = FALSE;
     m_LightMaterial->SetMaterial(panel);
     m_LightMaterial->SetGPU();

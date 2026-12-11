@@ -5,8 +5,10 @@
 
 #include "Game.h"
 #include "AmbientOcclusion.h"
+#include "SurfaceTextures.h"
 #include "CubeMapGeometry.h"
 #include "DDGIVolume.h"
+#include "RayTracingScene.h"
 #include "FigureVolumes.h"
 #include "GpuTimer.h"
 #include "Ground.h"
@@ -15,6 +17,7 @@
 #include "PostProcess.h"
 #include "ReflectionProbe.h"
 #include "ScreenSpaceReflection.h"
+#include "SheenHistory.h"
 #include "ShadowMap.h"
 #include "TiledLighting.h"
 #include "Application.h"
@@ -164,6 +167,15 @@ namespace Core
         Renderer::SetWaterCausticsView(reflectionView);
         Renderer::SetReflectionMode(static_cast<int>(reflectionMethod), reflectionProjection);
         game.SubmitReflectionProps();
+        // 反射のレイトレーシング：形が変わっていれば別のスレッドで1段目の BVH を作り直し、動いている物の2段目（TLAS）を毎フレーム作り、
+        // 今の色と一緒に t20〜t26 へ設定している。
+        // 反射を使わない方式（なし・キューブマップ・SSR）や、技術の比較で切ったときは外す（シェーダーは部屋の形の反射に戻る）
+        game.m_RayTracing->Update(game.m_ObjectManager.GetAllObjects(),
+            Tools::TechDemo::UseRayTracedReflections() &&
+            reflectionMethod == Tools::TechDemo::ReflectionMethod::RoomRay);
+        Debug::UI::SetRayTracingStats(game.m_RayTracing->GetTriangleCount(), game.m_RayTracing->GetNodeCount(),
+            game.m_RayTracing->GetLastBuildMilliseconds(), game.m_RayTracing->GetBuildCount(),
+            game.m_RayTracing->GetDynamicInstanceCount());
 
         game.RunGpuSimulations(context);
         game.CollectFramePointLights();
@@ -184,6 +196,8 @@ namespace Core
 
         // 鏡と水たまりのシェーダーが光線を通す、人の形の距離場（t6・t13・s2）
         game.m_FigureVolumes->Bind();
+        // 壁のコンクリートと鉄の細かい凹凸の画像（t28・t29）
+        game.m_SurfaceTextures->Bind();
         // 本描画：レンダーターゲットを消してから、カメラに映る物だけを描いている
         game.m_GpuTimer->BeginPass(GpuPass::MainScene, context);
         Renderer::DrawStart();
@@ -217,6 +231,10 @@ namespace Core
         {
             game.m_ScreenSpaceReflection->Prepare(game.m_PostProcess->GetCapturedSceneSRV());
         }
+        // 床のつやを時間方向に混ぜる履歴：レイ反射のときだけ、床を描く間に今の反射の色を書かせ、前のフレームの分を t27 で読ませている
+        // （前のフレームとの対応づけに、SSR の前のカメラと深度を使う）
+        game.m_SheenHistory->BeginFrame(useScreenSpaceReflection &&
+            reflectionMethod == Tools::TechDemo::ReflectionMethod::RoomRay);
         game.DrawMainSceneObjects(stats);
         // 濁流の波頭は、背後の壁と床を描き終えた画像を屈折させる。
         if (game.m_CurrentScene == SceneName::Stage)
@@ -227,6 +245,7 @@ namespace Core
             }
         }
         game.m_GpuTimer->EndPass(GpuPass::MainScene, context);
+        game.m_SheenHistory->EndFrame();
         if (useScreenSpaceReflection)
         {
             game.m_ScreenSpaceReflection->Unbind();

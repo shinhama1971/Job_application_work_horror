@@ -165,6 +165,8 @@ namespace Tools::CaptureMode
     // DDGI の間接光を使うか（--ddgi off で止める）
     bool g_UsesGlobalIllumination = true;
     bool UsesGlobalIllumination() { return g_UsesGlobalIllumination; }
+    bool g_UsesRayTracing = true;
+    bool UsesRayTracing() { return g_UsesRayTracing; }
     int g_GIUpdateFramesOverride = 0;
     int GetGIUpdateFramesOverride() { return g_GIUpdateFramesOverride; }
 
@@ -245,6 +247,8 @@ namespace Tools::CaptureMode
                     g_ToneMapOverride = Effect::ToneMapMode::Reinhard;
                 if (option == L"--ddgi" && value == L"off")
                     g_UsesGlobalIllumination = false;
+                if (option == L"--raytracing" && value == L"off")
+                    g_UsesRayTracing = false;
                 if (option == L"--gi-update-frames" && value.size() == 1)
                 {
                     const int frames = static_cast<int>(value[0] - L'0');

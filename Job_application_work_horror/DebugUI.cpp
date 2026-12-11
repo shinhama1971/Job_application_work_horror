@@ -22,7 +22,8 @@
 #include <algorithm>
 #include <filesystem>
 
-// ENABLE_IMGUIはDebug構成でだけ定義している。Releaseでは下の関数はほとんど何もしない
+// ENABLE_IMGUIはDebugとReleaseの両方で定義している（配布する exe でも F1 で技術の比較・性能の表示を開けるように）。
+// 定義を外してビルドすると、下の関数はほとんど何もしない。配置エディタだけは ENABLE_LAYOUT_EDITOR（Debugだけ）で分けている
 #if defined(ENABLE_IMGUI)
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -36,12 +37,18 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
 
 namespace
 {
-    // カリングの結果（本描画・影・反射それぞれで描いた数と省いた数）。Releaseでも受け取るだけ受け取っている
+    // カリングの結果（本描画・影・反射それぞれで描いた数と省いた数）。ImGuiを外したビルドでも受け取るだけ受け取っている
     unsigned int g_MainDrawn = 0;
     unsigned int g_MainCulled = 0;
     unsigned int g_ShadowDrawn = 0;
     unsigned int g_ShadowCulled = 0;
     unsigned int g_ReflectionDrawn = 0;
+    // 反射のレイトレーシングの BVH：三角形の数・ノードの数・最後に作るのにかかった時間・作り直した回数・2段目の動いている物の数
+    unsigned int g_RtTriangles = 0;
+    unsigned int g_RtNodes = 0;
+    float g_RtBuildMilliseconds = 0.0f;
+    unsigned int g_RtBuildCount = 0;
+    unsigned int g_RtDynamicInstances = 0;
 #if defined(ENABLE_IMGUI)
     // 初期化済みか、画面を開いているか、調整中にゲームを止めるか
     bool g_Initialized = false;
@@ -79,6 +86,24 @@ namespace
     float g_GIIntensity = 1.0f;
     int g_ShadowModeChoice = static_cast<int>(Tools::TechDemo::DefaultShadowMode);
     int g_ReflectionChoice = static_cast<int>(Tools::TechDemo::DefaultReflectionMethod);
+    // レイ反射の光線を、BVH の本物の三角形に当てるか（外すと、部屋の形と小物の箱に当てる前の方式）
+    bool g_RayTracingChoice = true;
+    // 霧（反射の映り込みを霧なしで見比べるため）：使うか、距離の霧・床の近くの霧・流れるもや・光の筋の倍率（1 で本編と同じ）
+    bool g_FogEnabled = true;
+    float g_DistanceFogScale = 1.0f;
+    float g_HeightFogScale = 1.0f;
+    float g_MistScale = 1.0f;
+    float g_LightShaftScale = 1.0f;
+    // 霧の倍率のスライダーの上限（本編の3倍まで濃くできる）
+    constexpr float MaxFogScaleSlider = 3.0f;
+    // 壁・鉄・木・塗装に貼る画像の細かい凹凸（法線マップ）：貼るか、材質ごとの強さ（1 で本編と同じ）
+    bool g_SurfaceDetailEnabled = true;
+    float g_ConcreteDetailStrength = 1.0f;
+    float g_MetalDetailStrength = 1.0f;
+    float g_WoodDetailStrength = 1.0f;
+    float g_PaintDetailStrength = 1.0f;
+    // 凹凸の強さのスライダーの上限
+    constexpr float MaxSurfaceDetailSlider = 3.0f;
     // DDGI の強さのスライダーの上限（強めにして、間接光がどこに効いているかを見せる）
     constexpr float MaxGIIntensitySlider = 3.0f;
     // トーンマッピングの曲線のグラフ：大きさ、横軸（HDRの明るさ）の一番右、線を引く点の数と太さ
@@ -215,6 +240,14 @@ void Debug::UI::ApplyTuning(Effect::PostProcess& postProcess)
     // 「技術の比較」で選んだ影と反射の方式
     Tools::TechDemo::SetShadowModeOverride(g_ShadowModeChoice);
     Tools::TechDemo::SetReflectionMethodOverride(g_ReflectionChoice);
+    Tools::TechDemo::SetRayTracingOverride(g_RayTracingChoice ? 1 : 0);
+    // 霧の倍率（「霧を使う」を外すと全部0）
+    const float fogOn = g_FogEnabled ? 1.0f : 0.0f;
+    Renderer::SetFogTuning(g_DistanceFogScale * fogOn, g_HeightFogScale * fogOn, g_MistScale * fogOn, g_LightShaftScale * fogOn);
+    // 細かい凹凸の強さ（「貼る」を外すと全部0）
+    const float surfaceDetailOn = g_SurfaceDetailEnabled ? 1.0f : 0.0f;
+    Renderer::SetSurfaceDetailTuning(g_ConcreteDetailStrength * surfaceDetailOn, g_MetalDetailStrength * surfaceDetailOn,
+        g_WoodDetailStrength * surfaceDetailOn, g_PaintDetailStrength * surfaceDetailOn);
 
     if (!g_OverridePostProcess)
     {
@@ -722,6 +755,61 @@ namespace
             "なぜ：景色を2回描く平面反射は重いので、床のシェーダーの中で反射の光線を飛ばしている。SSR は画面に映っている物しか"
             "映せず、キューブマップは映る位置がずれる。レイ反射は、画面の外へ出た光線を部屋の形と小物の箱に当て、"
             "真上の電球や画面の外の扉も水面に映す。");
+        ImGui::Checkbox("BVH のレイトレーシングで映す", &g_RayTracingChoice);
+        ImGui::Text("三角形 %u  ノード %u  作り直し %u 回（最後 %.1f ミリ秒・別のスレッド）",
+            g_RtTriangles, g_RtNodes, g_RtBuildCount, g_RtBuildMilliseconds);
+        ImGui::Text("動いている物（2段目の TLAS）%u 個", g_RtDynamicInstances);
+        ImGui::TextWrapped(
+            "BVH：場面の壁・照明・扉の三角形を、箱の入れ子（BVH）に分けておき、反射の光線を本物の三角形に当てている"
+            "（DirectX 12 の DXR が GPU の回路でやることを、DirectX 11 のシェーダーで書いた）。照明のパネルや棚の形がそのまま映り、"
+            "外すと前の方式（部屋の形と箱）に戻る。");
+
+        // 5. 霧
+        ImGui::SeparatorText("霧");
+        ImGui::Checkbox("霧を使う", &g_FogEnabled);
+        ImGui::SameLine();
+        if (ImGui::Button("本編の濃さに戻す##fog"))
+        {
+            g_FogEnabled = true;
+            g_DistanceFogScale = 1.0f;
+            g_HeightFogScale = 1.0f;
+            g_MistScale = 1.0f;
+            g_LightShaftScale = 1.0f;
+        }
+        ImGui::BeginDisabled(!g_FogEnabled);
+        ImGui::SliderFloat("距離の霧##fog", &g_DistanceFogScale, 0.0f, MaxFogScaleSlider, "%.2f");
+        ImGui::SliderFloat("床の近くの霧##fog", &g_HeightFogScale, 0.0f, MaxFogScaleSlider, "%.2f");
+        ImGui::SliderFloat("流れるもや##fog", &g_MistScale, 0.0f, MaxFogScaleSlider, "%.2f");
+        ImGui::SliderFloat("光の筋##fog", &g_LightShaftScale, 0.0f, MaxFogScaleSlider, "%.2f");
+        ImGui::EndDisabled();
+        ImGui::TextWrapped(
+            "なぜ：遠くと足元を闇に溶かす霧と、懐中電灯の光の中で白く浮かぶもやで、見通しを狭めて怖さを出している。"
+            "ただ、霧は反射の映り込みも薄めるので、外すと床のつやや水たまりにレイトレで映った照明・棚がどれだけ見えているかを確かめられる。"
+            "倍率は 1 が本編の濃さ。");
+
+        // 6. 壁・鉄・木・塗装の細かい凹凸（法線マップ）
+        ImGui::SeparatorText("壁・鉄・木・塗装の細かい凹凸（法線マップ）");
+        ImGui::Checkbox("画像の凹凸を貼る", &g_SurfaceDetailEnabled);
+        ImGui::SameLine();
+        if (ImGui::Button("本編の強さに戻す##surface"))
+        {
+            g_SurfaceDetailEnabled = true;
+            g_ConcreteDetailStrength = 1.0f;
+            g_MetalDetailStrength = 1.0f;
+            g_WoodDetailStrength = 1.0f;
+            g_PaintDetailStrength = 1.0f;
+        }
+        ImGui::BeginDisabled(!g_SurfaceDetailEnabled);
+        ImGui::SliderFloat("コンクリート##surface", &g_ConcreteDetailStrength, 0.0f, MaxSurfaceDetailSlider, "%.2f");
+        ImGui::SliderFloat("鉄##surface", &g_MetalDetailStrength, 0.0f, MaxSurfaceDetailSlider, "%.2f");
+        ImGui::SliderFloat("木（木箱・机・扉）##surface", &g_WoodDetailStrength, 0.0f, MaxSurfaceDetailSlider, "%.2f");
+        ImGui::SliderFloat("塗装（天井の照明）##surface", &g_PaintDetailStrength, 0.0f, MaxSurfaceDetailSlider, "%.2f");
+        ImGui::EndDisabled();
+        ImGui::TextWrapped(
+            "なぜ：計算で作った汚れと凹凸は広い範囲のむらには向くが、コンクリートの気泡の穴・型枠のすじ、鉄の錆の膨れ・腐食の穴・擦れ傷、"
+            "木の年輪・繊維・割れ、塗膜の剥げのような"
+            "ミリ単位の細かさは、画素ごとの計算では重すぎて出せない。そこで細かい凹凸を画像（法線マップ・くぼみ・粗さ）に焼いておき、"
+            "ワールドの位置から3方向に貼っている（UV のない箱の壁にも伸びずに貼れる）。外すと前の見た目に戻る。");
         ImGui::Separator();
     }
 
@@ -855,7 +943,7 @@ bool Debug::UI::ShouldPauseGameplay()
 #endif
 }
 
-// タイルの深度の範囲で光源を絞るかを返している（Releaseは常に絞る）
+// タイルの深度の範囲で光源を絞るかを返している（ImGuiを外したビルドは常に絞る）
 bool Debug::UI::IsGlobalIlluminationEnabled()
 {
 #if defined(ENABLE_IMGUI)
@@ -905,4 +993,18 @@ void Debug::UI::SetCullingStats(
     g_ShadowDrawn = shadowDrawn;
     g_ShadowCulled = shadowCulled;
     g_ReflectionDrawn = reflectionDrawn;
+}
+
+void Debug::UI::SetRayTracingStats(
+    unsigned int triangles,
+    unsigned int nodes,
+    float buildMilliseconds,
+    unsigned int buildCount,
+    unsigned int dynamicInstances)
+{
+    g_RtTriangles = triangles;
+    g_RtNodes = nodes;
+    g_RtBuildMilliseconds = buildMilliseconds;
+    g_RtBuildCount = buildCount;
+    g_RtDynamicInstances = dynamicInstances;
 }

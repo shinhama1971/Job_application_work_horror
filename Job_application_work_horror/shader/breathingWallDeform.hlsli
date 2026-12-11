@@ -1,4 +1,9 @@
 // 壁の本描画、深度プリパス、影で同じ頂点の変位を使う。
+#ifndef SIGNAL_LOST_BREATHING_WALL_DEFORM_HLSLI
+#define SIGNAL_LOST_BREATHING_WALL_DEFORM_HLSLI
+
+// ワールド行列（World）は common.hlsl の b0。このファイルだけを開いても読めるように読み込んでいる
+#include "common.hlsl"
 #include "breathingWallShape.hlsli"
 
 // 呼吸の値（Wall::Draw が b9 に入れている。Wall.h の BREATHING_WALL_BUFFER と同じ並び）
@@ -29,3 +34,5 @@ float3 BreathTangent()
 {
     return BreathFaceNormal.z != 0.0f ? World[0].xyz : World[2].xyz;
 }
+
+#endif

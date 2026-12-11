@@ -6,6 +6,8 @@
 #ifndef WET_FOOTPRINTS_INCLUDED
 #define WET_FOOTPRINTS_INCLUDED
 #include "renderingConfig.hlsli"
+// 足跡の場所と濡れ具合（WetFloorBuffer。wetFloorInputs.hlsli）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "wetFloorInputs.hlsli"
 
 // ノイズの関数（FastValueNoise・FastHash21）。読み込む側の順番に頼らず、この部品だけでも読めるようにしている
 #include "fastNoise.hlsli"

@@ -11,6 +11,9 @@
 #ifndef PBR_LIGHTING_INCLUDED
 #define PBR_LIGHTING_INCLUDED
 #include "renderingConfig.hlsli"
+// マテリアル（common.hlsl）とサンプラー（s0）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "common.hlsl"
+#include "samplerState.hlsli"
 
 // ノイズの関数（FastValueNoise・FastHash21）。読み込む側の順番に頼らず、この部品だけでも読めるようにしている
 #include "fastNoise.hlsli"
@@ -136,6 +139,10 @@ struct MetalWear
 #define RUST_PATCH_SEED 17.3f
 #define RUST_MASK_START 0.57f
 #define RUST_MASK_FULL 0.76f
+// 塗装した鋼板（金属らしさの低い金属。書類棚など）は、塗膜が鉄を守るので錆の出る所を減らしている。
+// 金属らしさがこの値より低いほど、錆の出始めのしきい値を上げる（0 で RUST_PAINTED_SHIFT だけ上げる）
+#define RUST_FULL_METALLIC 0.4f
+#define RUST_PAINTED_SHIFT 0.15f
 #define RUST_GRAIN_SCALE 1.7f
 #define RUST_GRAIN_SEED 5.3f
 // 色の付いた金属かを見る：0で割らないための下限と、彩度を強める量
@@ -189,7 +196,8 @@ MetalWear GetMetalWear(float3 baseColor, float metallic, float roughness, float3
         // 錆は鉄の上にできた酸化物なので、金属ではなく、ざらざらで光らない
         const float floorDamp = saturate(1.0f - (worldPosition.y - SCENE_BASE_FLOOR_Y) / RUST_FLOOR_DAMP_HEIGHT);
         const float rustPatches = FastFractalNoise3(uv * RUST_PATCH_SCALE + RUST_PATCH_SEED) + floorDamp * RUST_FLOOR_DAMP_BOOST;
-        const float rustMask = smoothstep(RUST_MASK_START, RUST_MASK_FULL, rustPatches);
+        const float paintedShift = (1.0f - saturate(metallic / RUST_FULL_METALLIC)) * RUST_PAINTED_SHIFT;
+        const float rustMask = smoothstep(RUST_MASK_START + paintedShift, RUST_MASK_FULL + paintedShift, rustPatches);
         const float rustGrain = FastValueNoise(uv * RUST_GRAIN_SCALE + RUST_GRAIN_SEED);
         // 鉄のような灰色の金属は赤茶の錆、真鍮や金のような色の付いた金属は黒ずんだくすみにしている
         const float maxChannel = max(baseColor.r, max(baseColor.g, baseColor.b));

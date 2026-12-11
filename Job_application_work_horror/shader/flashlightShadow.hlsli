@@ -3,6 +3,10 @@
 // litTexturePS と wetFloorPS の影の品質を、同じ場所で調整できるようにしている。
 // ============================================================================
 
+// 二重に読み込まない（pointShadow.hlsli も、単独で開いて読めるようにこれを読み込むため）
+#ifndef SIGNAL_LOST_FLASHLIGHT_SHADOW_HLSLI
+#define SIGNAL_LOST_FLASHLIGHT_SHADOW_HLSLI
+
 #include "renderingConfig.hlsli"
 // シャドウマップ（t5）と、深度を比べて読む比較サンプラー（s1）
 Texture2D<float> g_FlashlightShadowMap : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_FLASHLIGHT_SHADOW_TEXTURE_SLOT));
@@ -167,3 +171,5 @@ float GetFlashlightShadow(float4 shadowPosition)
 
     return visibility;
 }
+
+#endif

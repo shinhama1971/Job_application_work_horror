@@ -14,7 +14,7 @@ namespace Effect
 
 namespace Debug
 {
-    // F1で開くデバッグ画面（Debug構成だけ。Releaseでは何もしない関数になっている）
+    // F1で開くデバッグ画面（Debug と Release の両方。ENABLE_IMGUI を外したビルドでは何もしない関数になる）
     class UI
     {
     public:
@@ -40,10 +40,10 @@ namespace Debug
         static bool ShouldPauseGameplay();
         // タイルベースライティングで、タイルの一番奥の深度より奥の光源を外すか
         static bool IsTileDepthBoundsEnabled();
-        // DDGI の間接光を使うか（使わない場合との比較用。Release 版ではいつも使う）
+        // DDGI の間接光を使うか（使わない場合との比較用。ImGuiを外したビルドではいつも使う）
         static bool IsGlobalIlluminationEnabled();
         static int GetGIUpdateFrames();
-        // DDGI の間接光の強さ（1 = そのまま。Release 版ではいつも 1）
+        // DDGI の間接光の強さ（1 = そのまま。ImGuiを外したビルドではいつも 1）
         static float GetGlobalIlluminationIntensity();
         // 描いた物と省いた物の数を受け取っている（デバッグ画面に表示するため）
         static void SetCullingStats(
@@ -52,5 +52,12 @@ namespace Debug
             unsigned int shadowDrawn,
             unsigned int shadowCulled,
             unsigned int reflectionDrawn);
+        // 反射のレイトレーシングの BVH の大きさと、最後に作り直すのにかかった時間を受け取っている（デバッグ画面に表示するため）
+        static void SetRayTracingStats(
+            unsigned int triangles,
+            unsigned int nodes,
+            float buildMilliseconds,
+            unsigned int buildCount,
+            unsigned int dynamicInstances);
     };
 }

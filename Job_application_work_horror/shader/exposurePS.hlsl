@@ -23,8 +23,7 @@ struct PS_IN
 Texture2D sceneTexture : register(t0);
 SamplerState sceneSampler : register(s0);
 
-// 自動露出の結果（autoExposureCS.hlslが書いている）。[0]は慣れた明るさ、[1]は露出の倍率
-StructuredBuffer<float> AutoExposureState : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_AUTO_EXPOSURE_TEXTURE_SLOT));
+// 目の慣れ（自動露出の結果のバッファ AutoExposureState も、この部品が宣言している）
 #include "eyeAdaptation.hlsli"
 
 // 画面内の暗がりは近傍の標本を使って判定する。

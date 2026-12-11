@@ -112,6 +112,37 @@
 #define SIGNAL_LOST_SSR_PREVIOUS_DEPTH_TEXTURE_SLOT 17
 #define SIGNAL_LOST_SCREEN_INDIRECT_LIGHT_TEXTURE_SLOT 18
 #define SIGNAL_LOST_POINT_LIGHT_WALL_MASKS_SLOT 19
+// 反射のレイトレーシング（RayTracingScene と rayTracingBvh.hlsli）：BVH のノード・三角形・材質（物ごとの色と光る色）
+#define SIGNAL_LOST_RT_NODES_SLOT 20
+#define SIGNAL_LOST_RT_TRIANGLES_SLOT 21
+#define SIGNAL_LOST_RT_SURFACES_SLOT 22
+// 2段目（動いている物）：物の形ごとの BLAS のノード・三角形（物の座標）、物の置き方（ワールドから物の座標への行列）、物の箱の木（TLAS）
+#define SIGNAL_LOST_RT_BLAS_NODES_SLOT 23
+#define SIGNAL_LOST_RT_BLAS_TRIANGLES_SLOT 24
+#define SIGNAL_LOST_RT_INSTANCES_SLOT 25
+#define SIGNAL_LOST_RT_TLAS_NODES_SLOT 26
+// RayTracingScene が設定する SRV の数（t20〜t26）
+#define SIGNAL_LOST_RT_VIEW_COUNT 7
+// 床のつやを時間方向に混ぜる、前のフレームの反射の色（SheenHistory。wetFloorPS が読む）
+#define SIGNAL_LOST_SHEEN_HISTORY_TEXTURE_SLOT 27
+// 細かい凹凸の画像（SurfaceTextures。litTexturePS が読む）：法線と高さ（t28）、くぼみ・粗さ・色の濃淡・錆（t29）。
+// どちらも材質ごとに1枚ずつのテクスチャ配列（0 = コンクリート、1 = 鉄、2 = 木、3 = 塗装）
+#define SIGNAL_LOST_SURFACE_NORMAL_TEXTURE_SLOT 28
+#define SIGNAL_LOST_SURFACE_MASK_TEXTURE_SLOT 29
+#define SIGNAL_LOST_SURFACE_LAYER_COUNT 4
+// マテリアルの SurfaceKind（どの画像を貼るか）。自動は、金属なら鉄、建物の壁ならコンクリート、ほかは貼らない
+#define SIGNAL_LOST_SURFACE_KIND_AUTO 0
+#define SIGNAL_LOST_SURFACE_KIND_NONE 1
+#define SIGNAL_LOST_SURFACE_KIND_CONCRETE 2
+#define SIGNAL_LOST_SURFACE_KIND_METAL 3
+#define SIGNAL_LOST_SURFACE_KIND_WOOD 4
+#define SIGNAL_LOST_SURFACE_KIND_PAINT 5
+// BVH に入れる三角形の上限（これより多い場面では、超えた分を入れない）
+#define SIGNAL_LOST_RT_MAX_TRIANGLES 600000
+// 反射の中の影：反射の光線が当たった面から光源へ、BVH で影の光線を飛ばすか（1 = 飛ばす）
+#define SIGNAL_LOST_RT_SHADOWS_ENABLED 1
+// 【実験】霧（距離の霧・床の近くの霧・流れるもや）を使うか。0 にすると霧をすべて消す（反射の映り込みを霧なしで見るため）
+#define SIGNAL_LOST_FOG_ENABLED 1
 #define SIGNAL_LOST_SHADOW_COMPARISON_SAMPLER_SLOT 1
 #define SIGNAL_LOST_FIGURE_VOLUME_SAMPLER_SLOT 2
 

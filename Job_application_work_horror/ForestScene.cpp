@@ -237,6 +237,8 @@ ForestScene::World ForestScene::BuildWorld(SceneLayoutBuilder& builder, const Pr
     // 地面（1面・2面と同じ濡れた床。水たまりは床全体のマス目に乱数で置かれ、雨のあとの夜の森になる）
     world.GroundObject = builder.Create<Ground>("ForestGround");
     PropLayoutFile::ApplyPlacement(*world.GroundObject, PropLayoutFile::GetPlacement(layout, "Ground"));
+    // 土と落ち葉の地面なので、建物の床のような湿ったつやは付けない（付けると地面全体がぬめって光って見える）。水たまりの反射は残す
+    world.GroundObject->SetFloorSheen(0.0f);
 
     // 木・岩・倒木・茂み・研究所・灯り（prop 行）
     world.Props = PropLayoutFile::Spawn(builder, layout);

@@ -6,13 +6,16 @@
 #include "Game.h"
 #include "AmbientOcclusion.h"
 #include "DDGIVolume.h"
+#include "RayTracingScene.h"
 #include "FigureVolumes.h"
+#include "SurfaceTextures.h"
 #include "GpuTimer.h"
 #include "LightShafts.h"
 #include "PointShadowMap.h"
 #include "PostProcess.h"
 #include "ReflectionProbe.h"
 #include "ScreenSpaceReflection.h"
+#include "SheenHistory.h"
 #include "ShadowMap.h"
 #include "TiledLighting.h"
 #include "Renderer.h"
@@ -65,6 +68,8 @@ namespace Core
           m_FigureVolumes(std::make_unique<Effect::FigureVolumes>()),
           m_AmbientOcclusion(std::make_unique<Effect::AmbientOcclusion>()),
           m_ScreenSpaceReflection(std::make_unique<Effect::ScreenSpaceReflection>()),
+          m_SheenHistory(std::make_unique<Effect::SheenHistory>()),
+          m_SurfaceTextures(std::make_unique<Effect::SurfaceTextures>()),
           m_TiledLighting(std::make_unique<Effect::TiledLighting>()),
           m_GpuTimer(std::make_unique<GpuTimer>())
     {
@@ -128,7 +133,12 @@ namespace Core
         m_Instance->m_AmbientOcclusion->Init(static_cast<int>(Application::GetWidth()), static_cast<int>(Application::GetHeight()));
         m_Instance->m_GlobalIllumination = std::make_unique<Effect::DDGIVolume>();
         m_Instance->m_GlobalIllumination->Init(static_cast<int>(Application::GetWidth()), static_cast<int>(Application::GetHeight()));
+        m_Instance->m_RayTracing = std::make_unique<Effect::RayTracingScene>();
+        m_Instance->m_RayTracing->Init();
         m_Instance->m_ScreenSpaceReflection->Init(Application::GetWidth(), Application::GetHeight());
+        m_Instance->m_SheenHistory->Init(static_cast<int>(Application::GetWidth()), static_cast<int>(Application::GetHeight()));
+        // 読めなくてもゲームは続ける（シェーダーは画像の凹凸を足さないだけ）
+        m_Instance->m_SurfaceTextures->Init();
         m_Instance->m_TiledLighting->Init();
         if (!m_Instance->m_ShadowMap->Init() || !m_Instance->m_PointShadowMap->Init() ||
             !m_Instance->m_PostProcess->Init())
@@ -304,7 +314,10 @@ namespace Core
         m_Instance->m_PointShadowMap->Uninit();
         m_Instance->m_AmbientOcclusion->Uninit();
         m_Instance->m_GlobalIllumination->Uninit();
+        m_Instance->m_RayTracing->Uninit();
         m_Instance->m_ScreenSpaceReflection->Uninit();
+        m_Instance->m_SheenHistory->Uninit();
+        m_Instance->m_SurfaceTextures->Uninit();
 
         m_Instance->m_Sound.Uninit();
         m_Instance->m_SoundReady = false;
@@ -460,11 +473,14 @@ namespace Core
         // 前の場所の景色を金属に映さないよう、環境マップを次の描画で6面とも撮り直させている
         m_EnvironmentProbe->Invalidate();
         m_ScreenSpaceReflection->Invalidate();
+        m_SheenHistory->Invalidate();
         // 光の筋の揺らぎの時間も最初に戻している（前のシーン（タイトルの後ろの森など）の長さで、次のシーンの見え方が変わらないように）
         m_LightShafts->ResetTime();
 
         m_ObjectManager.DeleteAll();
         m_PendingScene.reset();
+        // 前の場面の反射のレイトレの BVH と物の記録を捨てている（タイトルの後ろの森が、1面の床に映らないように）
+        m_RayTracing->Invalidate();
 
         // 新しいシーンを作っている。1面の開始でプレイ全体の記録を始め、2面の開始で2面の開始時点を覚えている。
         // タイトルで2面を選んで始めたときは、そこで記録を始めている（ベスト記録には残さないプレイにしている）

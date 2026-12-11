@@ -126,6 +126,8 @@ public:
     bool ContributesToReflection() const override { return true; }
     // 床に置いた棚・ロッカー・柱などの小物だけ、レイ反射で水面に映す箱を返している（建物の壁・天井・床板・鏡・半透明の物は除く）
     bool GetReflectionProxy(ReflectionProxy& proxy) const override;
+    // 反射のレイトレーシング（BVH）に、見た目の形をそのまま入れている
+    bool GetRayTracingInstance(RayTracingInstance& instance) const override;
     void Uninit() override;
 
     // プレイヤー（半径radiusの円）が箱にめり込んでいたら、外へ押し出している
@@ -147,6 +149,8 @@ public:
 
     // PBRの表面の仕上げ（金属らしさ0〜1、粗さ0.045〜1。粗さ0は光沢の強さから換算する）を決めている
     void SetSurfaceFinish(float metallic, float roughness);
+    // 貼る細かい凹凸の画像の種類（SIGNAL_LOST_SURFACE_KIND_*。0 は自動）を、マテリアルの値として変えている
+    void SetSurfaceKind(float kind);
 
     // 廊下側を向く箱の1面を格子に切り替える。法線は水平方向の単位軸。
     void EnableBreathing(const DirectX::SimpleMath::Vector3& faceNormal, int columns, int rows, float edgeWidth);

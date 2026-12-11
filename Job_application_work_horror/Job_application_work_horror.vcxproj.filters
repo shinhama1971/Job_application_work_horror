@@ -282,6 +282,9 @@
     <ClCompile Include="DDGIVolume.cpp">
       <Filter>ソース ファイル\Rendering\Effects</Filter>
     </ClCompile>
+    <ClCompile Include="RayTracingScene.cpp">
+      <Filter>ソース ファイル\Rendering\Effects</Filter>
+    </ClCompile>
     <ClCompile Include="LightShafts.cpp">
       <Filter>ソース ファイル\Rendering\Effects</Filter>
     </ClCompile>
@@ -298,6 +301,12 @@
       <Filter>ソース ファイル\Rendering\Effects</Filter>
     </ClCompile>
     <ClCompile Include="ScreenSpaceReflection.cpp">
+      <Filter>ソース ファイル\Rendering\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="SheenHistory.cpp">
+      <Filter>ソース ファイル\Rendering\Effects</Filter>
+    </ClCompile>
+    <ClCompile Include="SurfaceTextures.cpp">
       <Filter>ソース ファイル\Rendering\Effects</Filter>
     </ClCompile>
     <ClCompile Include="ShadowMap.cpp">
@@ -752,6 +761,9 @@
     <ClInclude Include="DDGIVolume.h">
       <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
     </ClInclude>
+    <ClInclude Include="RayTracingScene.h">
+      <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
+    </ClInclude>
     <ClInclude Include="GIUpdateSettings.h">
       <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
     </ClInclude>
@@ -783,6 +795,12 @@
       <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
     </ClInclude>
     <ClInclude Include="ScreenSpaceReflection.h">
+      <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="SheenHistory.h">
+      <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
+    </ClInclude>
+    <ClInclude Include="SurfaceTextures.h">
       <Filter>ヘッダー ファイル\Rendering\Effects</Filter>
     </ClInclude>
     <ClInclude Include="ShadowMap.h">
@@ -1208,6 +1226,9 @@
     <ClInclude Include="shader\rayReflection.hlsli">
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>
+    <ClInclude Include="shader\rayTracingBvh.hlsli">
+      <Filter>リソース ファイル\Shader\Include</Filter>
+    </ClInclude>
     <ClInclude Include="shader\rockSurface.hlsli">
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>
@@ -1224,6 +1245,9 @@
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>
     <ClInclude Include="shader\surfaceDetail.hlsli">
+      <Filter>リソース ファイル\Shader\Include</Filter>
+    </ClInclude>
+    <ClInclude Include="shader\surfaceTextures.hlsli">
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>
     <ClInclude Include="shader\viewModel.hlsli">
@@ -1251,6 +1275,18 @@
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>
     <ClInclude Include="shader\puddleReflection.hlsli">
+      <Filter>リソース ファイル\Shader\Include</Filter>
+    </ClInclude>
+    <ClInclude Include="shader\wetFloorInputs.hlsli">
+      <Filter>リソース ファイル\Shader\Include</Filter>
+    </ClInclude>
+    <ClInclude Include="shader\samplerState.hlsli">
+      <Filter>リソース ファイル\Shader\Include</Filter>
+    </ClInclude>
+    <ClInclude Include="shader\litTextureShared.hlsli">
+      <Filter>リソース ファイル\Shader\Include</Filter>
+    </ClInclude>
+    <ClInclude Include="shader\crtOverlayInputs.hlsli">
       <Filter>リソース ファイル\Shader\Include</Filter>
     </ClInclude>
     <ClInclude Include="shader\waterDrips.hlsli">

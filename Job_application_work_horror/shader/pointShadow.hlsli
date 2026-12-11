@@ -6,6 +6,9 @@
 #ifndef POINT_SHADOW_INCLUDED
 #define POINT_SHADOW_INCLUDED
 #include "renderingConfig.hlsli"
+// 電球の影の設定（flashlightShadow.hlsli の b8）とサンプラー（s0）。このファイルだけを開いても読めるように読み込んでいる（二重には読まない）
+#include "flashlightShadow.hlsli"
+#include "samplerState.hlsli"
 
 // 電球からの距離（光の届く範囲で割った0〜1）を6方向に書いたキューブマップ
 TextureCube<float> g_PointShadowMap : register(SIGNAL_LOST_TEXTURE_REGISTER(SIGNAL_LOST_POINT_SHADOW_TEXTURE_SLOT));

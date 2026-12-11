@@ -158,6 +158,8 @@ void Door::Init()
     material.Shininess = WoodShininess;
     material.TextureEnable = FALSE;
     material.Roughness = WoodRoughness;
+    // 木の細かい凹凸の画像（年輪・繊維・割れ。shader/surfaceTextures.hlsli）を貼る
+    material.SurfaceKind = SIGNAL_LOST_SURFACE_KIND_WOOD;
     m_Material->CreateRequired(material);
 
     // 取っ手のマテリアル。真鍮の金属で、手で触れて少し磨かれた粗さにしている（頂点の色が映り込みの色になる）。
@@ -166,6 +168,8 @@ void Door::Init()
     MATERIAL handleMaterial = material;
     handleMaterial.Metallic = HandleMetallic;
     handleMaterial.Roughness = HandleRoughness;
+    // 取っ手は金属なので、自動（鉄の画像）に戻している
+    handleMaterial.SurfaceKind = SIGNAL_LOST_SURFACE_KIND_AUTO;
     m_HandleMaterial->CreateRequired(handleMaterial);
 
     // 漏れ光のマテリアル（光る色はDrawで毎回決め直している）
@@ -580,6 +584,26 @@ bool Door::GetReflectionProxy(ReflectionProxy& proxy) const
     const Vector3 halfSize(
         std::abs(m_Scale.x) * 0.5f, std::abs(m_Scale.y) * 0.5f, std::abs(m_Scale.z) * 0.5f);
     proxy = { world.Translation(), halfSize, DoorWoodColor, widthAxis };
+    return true;
+}
+
+// 反射のレイトレーシング（BVH）に、扉板（部位0）と取っ手（部位1）を今の開き具合のまま入れている。
+// 色は頂点の色（木と真鍮）。漏れ光の板は入れない（光の筋は点光源のにじみで映る）。開いている途中は形が変わるので、BVH を作り直す
+bool Door::GetRayTracingInstance(RayTracingInstance& instance) const
+{
+    if (m_Indices.empty() || m_DoorIndexCount == 0)
+    {
+        return false;
+    }
+    instance.World = GetDoorWorldMatrix();
+    instance.Vertices = &m_Vertices;
+    instance.Indices = &m_Indices;
+    instance.PartSplit = static_cast<unsigned int>(m_HandleIndexStart);
+    instance.IndexCount = static_cast<unsigned int>(m_DoorIndexCount);
+    instance.Albedo[0] = Color(WoodDiffuse.x, WoodDiffuse.y, WoodDiffuse.z, 0.0f);
+    instance.Albedo[1] = instance.Albedo[0];
+    instance.Emission[0] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+    instance.Emission[1] = instance.Emission[0];
     return true;
 }
 

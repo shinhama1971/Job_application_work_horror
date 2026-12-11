@@ -7,6 +7,8 @@
 // ・この人影を描く間は b7 を借りているので、common.hlsl の b7 の値（デバッグ表示の番号・周回の深さ）は読まない。
 // ============================================================================
 
+// b7 を借りているので、距離の霧はデバッグ画面の霧の倍率（b7）を読まず、本編の濃さのままにしている
+#define SIGNAL_LOST_NO_FOG_TUNING
 #include "common.hlsl"
 #include "horrorGrade.hlsli"
 #include "fastNoise.hlsli"

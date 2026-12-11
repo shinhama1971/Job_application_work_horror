@@ -50,8 +50,11 @@ namespace Effect
     class FigureVolumes;
     class AmbientOcclusion;
     class DDGIVolume;
+    class RayTracingScene;
     class LightShafts;
     class ScreenSpaceReflection;
+    class SheenHistory;
+    class SurfaceTextures;
     class TiledLighting;
 }
 class GpuTimer;
@@ -89,9 +92,15 @@ namespace Core
         std::unique_ptr<Effect::AmbientOcclusion> m_AmbientOcclusion;
         // DDGI：壁や床で跳ね返った間接光（プローブの格子と、画面の間接光の画像）
         std::unique_ptr<Effect::DDGIVolume> m_GlobalIllumination;
+        // 反射のレイトレーシング：場面の三角形の BVH（t20〜t22。床・水たまり・鏡の反射の光線を本物の形に当てる）
+        std::unique_ptr<Effect::RayTracingScene> m_RayTracing;
         std::unique_ptr<Effect::LightShafts> m_LightShafts;
         unsigned int m_EnvironmentQualityFrame = 0;
         std::unique_ptr<Effect::ScreenSpaceReflection> m_ScreenSpaceReflection;
+        // 床のつや（粗い反射）を時間方向に混ぜるための、前のフレームの反射の色（t27）
+        std::unique_ptr<Effect::SheenHistory> m_SheenHistory;
+        // 壁のコンクリートと鉄の細かい凹凸の画像（法線マップ・くぼみ・粗さ。t28・t29）
+        std::unique_ptr<Effect::SurfaceTextures> m_SurfaceTextures;
         std::unique_ptr<Effect::TiledLighting> m_TiledLighting;
         // 毎フレームObjectから集める点光源。確保し直しを避けるため、同じvectorを使い回している。
         std::vector<ENVIRONMENT_POINT_LIGHT> m_FramePointLights;
@@ -430,6 +439,12 @@ namespace Core
         Effect::PostProcess* GetPostProcess()
         {
             return m_PostProcess.get();
+        }
+
+        // 床（Ground）が、プレイヤーの視点で描く間だけ履歴の描き先を付けるのに使う
+        Effect::SheenHistory* GetSheenHistory()
+        {
+            return m_SheenHistory.get();
         }
 
         Effect::TiledLighting* GetTiledLighting()
