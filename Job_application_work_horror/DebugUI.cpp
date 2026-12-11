@@ -88,6 +88,8 @@ namespace
     int g_ReflectionChoice = static_cast<int>(Tools::TechDemo::DefaultReflectionMethod);
     // レイ反射の光線を、BVH の本物の三角形に当てるか（外すと、部屋の形と小物の箱に当てる前の方式）
     bool g_RayTracingChoice = true;
+    // レイトレーシングを丸ごと使うか（外すと、BVH も床・水たまりのレイ反射も止め、床の反射を「なし」にする）
+    bool g_RayTracingMaster = true;
     // 霧（反射の映り込みを霧なしで見比べるため）：使うか、距離の霧・床の近くの霧・流れるもや・光の筋の倍率（1 で本編と同じ）
     bool g_FogEnabled = true;
     float g_DistanceFogScale = 1.0f;
@@ -239,8 +241,10 @@ void Debug::UI::ApplyTuning(Effect::PostProcess& postProcess)
     postProcess.SetToneMapMode(static_cast<Effect::ToneMapMode>(g_ToneMapMode));
     // 「技術の比較」で選んだ影と反射の方式
     Tools::TechDemo::SetShadowModeOverride(g_ShadowModeChoice);
-    Tools::TechDemo::SetReflectionMethodOverride(g_ReflectionChoice);
-    Tools::TechDemo::SetRayTracingOverride(g_RayTracingChoice ? 1 : 0);
+    // レイトレを「完全に消す」にしたときは、選んである反射の方式より優先して、BVH も床の反射も止める
+    Tools::TechDemo::SetReflectionMethodOverride(g_RayTracingMaster
+        ? g_ReflectionChoice : static_cast<int>(Tools::TechDemo::ReflectionMethod::Off));
+    Tools::TechDemo::SetRayTracingOverride(g_RayTracingMaster && g_RayTracingChoice ? 1 : 0);
     // 霧の倍率（「霧を使う」を外すと全部0）
     const float fogOn = g_FogEnabled ? 1.0f : 0.0f;
     Renderer::SetFogTuning(g_DistanceFogScale * fogOn, g_HeightFogScale * fogOn, g_MistScale * fogOn, g_LightShaftScale * fogOn);
@@ -743,6 +747,21 @@ namespace
 
         // 4. 水たまりの反射
         ImGui::SeparatorText("水たまりの反射");
+        // レイトレを丸ごと つける／完全に消す（つけるを押すと、本編と同じ BVH のレイ反射に戻す）
+        ImGui::TextUnformatted("レイトレーシング：");
+        ImGui::SameLine();
+        if (ImGui::RadioButton("つける##raytracing", g_RayTracingMaster))
+        {
+            g_RayTracingMaster = true;
+            g_ReflectionChoice = static_cast<int>(Tools::TechDemo::ReflectionMethod::RoomRay);
+            g_RayTracingChoice = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::RadioButton("完全に消す##raytracing", !g_RayTracingMaster))
+        {
+            g_RayTracingMaster = false;
+        }
+        ImGui::BeginDisabled(!g_RayTracingMaster);
         ImGui::RadioButton("レイ反射", &g_ReflectionChoice, static_cast<int>(Tools::TechDemo::ReflectionMethod::RoomRay));
         ImGui::SameLine();
         ImGui::RadioButton("SSR", &g_ReflectionChoice, static_cast<int>(Tools::TechDemo::ReflectionMethod::ScreenSpace));
@@ -756,6 +775,7 @@ namespace
             "映せず、キューブマップは映る位置がずれる。レイ反射は、画面の外へ出た光線を部屋の形と小物の箱に当て、"
             "真上の電球や画面の外の扉も水面に映す。");
         ImGui::Checkbox("BVH のレイトレーシングで映す", &g_RayTracingChoice);
+        ImGui::EndDisabled();
         ImGui::Text("三角形 %u  ノード %u  作り直し %u 回（最後 %.1f ミリ秒・別のスレッド）",
             g_RtTriangles, g_RtNodes, g_RtBuildCount, g_RtBuildMilliseconds);
         ImGui::Text("動いている物（2段目の TLAS）%u 個", g_RtDynamicInstances);
@@ -763,6 +783,9 @@ namespace
             "BVH：場面の壁・照明・扉の三角形を、箱の入れ子（BVH）に分けておき、反射の光線を本物の三角形に当てている"
             "（DirectX 12 の DXR が GPU の回路でやることを、DirectX 11 のシェーダーで書いた）。照明のパネルや棚の形がそのまま映り、"
             "外すと前の方式（部屋の形と箱）に戻る。");
+        ImGui::TextWrapped(
+            "完全に消す：BVH を作る処理と、床・水たまりの反射の光線をどちらも止め、床の反射を「なし」にする。"
+            "2面の鏡は異変に使うので、部屋の形だけを映す前の方式で残る。");
 
         // 5. 霧
         ImGui::SeparatorText("霧");
