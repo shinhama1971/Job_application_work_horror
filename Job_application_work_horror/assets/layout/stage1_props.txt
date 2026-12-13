@@ -149,7 +149,7 @@ prop PropServiceBox    205  -82 118    10 30 24   cabinetMetal none 12 1 model s
 # --- 長く何もなかった壁際の目印（審査会で「壁に近づくと何も見えない」と言われ、壁に寄ったときに形の分かる物を置いた）。
 #     壁の文字・暗証番号の手がかり・ヒューズと鍵の候補の場所・扉の前は避けている
 # 中央ホールの北の壁（z=40 の手前）
-prop PropHallCabinetWest     -62  -88  31    36 22 14   cabinetMetal none 14 1 model cabinet
+prop PropHallCabinetWest     -93.15  -88  31    36 22 14   cabinetMetal none 14 1 model cabinet
 prop PropHallCrateEast        95  -93  30    14 14 14   debrisColor none 6 1 model crate
 prop PropHallShelfEast       118.6  -77  33    30 44 10   shelfColor none 10 1 model shelf_short
 # 中央ホールの南西の壁（z=-70 の奥）

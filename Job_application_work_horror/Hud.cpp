@@ -46,7 +46,6 @@ namespace
         const Color Text = Color(0.88f, 0.92f, 0.90f, 0.85f);
         const Color Panel = Color(0.015f, 0.02f, 0.02f, 0.72f);
         const Color Inactive = Color(0.16f, 0.19f, 0.18f, 0.85f);
-        const Color Collected = Color(0.72f, 0.86f, 0.66f, 0.95f);
     }
 
     // 操作できるときだけ十字を広げ、操作できない対象は赤で知らせる。
@@ -85,17 +84,60 @@ namespace
         const Color EvidenceProgressColor = Color(0.62f, 0.78f, 0.70f, 0.88f);
     }
 
-    // ヒューズは固定間隔のスロットで取得済みと未取得を見分ける。
+    // ヒューズ：左下の枠に「ヒューズ」の文字・ヒューズの形3つ・「1/3」の数を並べ、持っている分だけ明るくする。
+    // （前は小さな四角3つだけで、何の数か分からないと審査会で言われた）
     namespace FuseLayout
     {
+        // 枠（電池のゲージの枠と同じ幅）
         constexpr float PanelBottomOffset = 112.0f;
-        constexpr float PanelWidth = 112.0f;
         constexpr float PanelHeight = 36.0f;
-        constexpr float FirstSlotX = 46.0f;
-        constexpr float SlotSpacing = 32.0f;
-        constexpr float SlotBottomOffset = 101.0f;
-        constexpr float SlotWidth = 20.0f;
-        constexpr float SlotHeight = 14.0f;
+        // 「ヒューズ」の文字の高さ（下の端から）
+        constexpr float LabelBottomOffset = 99.0f;
+        // ヒューズの形：1つ目の x（ゲージの棒の始まりと揃える）、並べる間隔、上の端（下の端から）、大きさの倍率
+        constexpr float FirstSlotX = 104.0f;
+        constexpr float SlotSpacing = 36.0f;
+        constexpr float SlotBottomOffset = 101.5f;
+        constexpr float SlotScale = 1.25f;
+        // 「1/3」の数：x、高さ（下の端から）、文字の大きさ
+        constexpr float CountX = 214.0f;
+        constexpr float CountBottomOffset = 101.0f;
+        constexpr float CountPixelSize = 2.0f;
+        // ヒューズの形の元の大きさ（倍率1のとき。口金の幅・ガラスの筒の高さと上の余白・中の線の高さと上の余白）
+        constexpr float IconWidth = 24.0f;
+        constexpr float IconHeight = 12.0f;
+        constexpr float CapWidth = 5.0f;
+        constexpr float GlassInset = 2.0f;
+        constexpr float GlassHeight = 8.0f;
+        constexpr float WireInset = 5.0f;
+        constexpr float WireHeight = 2.0f;
+        // 口金の継ぎ目（口金の内側に入れる暗い線）の x と幅
+        constexpr float CapSeamX = 3.0f;
+        constexpr float CapSeamWidth = 1.0f;
+        // 色：真鍮の口金、ガラス、中の光る線、継ぎ目、持っていない印の影、全部そろったときの数の色
+        const Color CapColor = Color(0.86f, 0.68f, 0.34f, 0.98f);
+        const Color GlassColor = Color(0.52f, 0.78f, 0.70f, 0.62f);
+        const Color WireColor = Color(0.98f, 0.94f, 0.72f, 1.0f);
+        const Color SeamColor = Color(0.38f, 0.27f, 0.12f, 0.95f);
+        const Color EmptyColor = Color(0.16f, 0.19f, 0.18f, 0.85f);
+        const Color EmptyGlassColor = Color(0.08f, 0.10f, 0.10f, 0.85f);
+        const Color CompleteColor = Color(0.92f, 0.78f, 0.34f, 0.96f);
+
+        // 拾った瞬間の演出：真ん中に出る秒数、真ん中で止まって見せる終わり、左下へ着く時、着いた枠が光り終わる時（秒）
+        constexpr float FlyAppearSeconds = 0.25f;
+        constexpr float FlyHoldEndSeconds = 0.95f;
+        constexpr float FlyArriveSeconds = 1.45f;
+        constexpr float FlyEndSeconds = 1.8f;
+        // 真ん中の位置（画面の高さに対する割合。下の文字が照準にかからない高さ）、大きさの倍率（出始め→止まっている間）
+        constexpr float FlyCenterHeightRate = 0.34f;
+        constexpr float FlyStartScale = 2.4f;
+        constexpr float FlyScale = 4.0f;
+        // 真ん中のヒューズの下に出す「ヒューズ 2/3」：ヒューズからの間、文字の大きさ、後ろの暗い帯の上下左右の余白
+        constexpr float FlyTextGap = 18.0f;
+        constexpr float FlyTextPixelSize = 3.0f;
+        constexpr float FlyTextPadding = 10.0f;
+        // 着いた枠を光らせる四角の余白と色
+        constexpr float ArriveFlashPadding = 3.0f;
+        const Color ArriveFlashColor = Color(0.98f, 0.92f, 0.62f, 0.85f);
     }
 
     // 電池とスタミナで横位置と文字の大きさを揃え、縦位置と高さを分ける。
@@ -277,6 +319,8 @@ void Hud::Draw(
     DrawGauges(player);
     DrawInteractionPrompt(interactionPrompt, interactionLocked);
     DrawBatteryNotice(player);
+    // 拾ったヒューズが飛ぶ演出は、ほかの表示の上に重ねる
+    DrawFuseCollectFly(fuseCount);
 
     Flush();
 }
@@ -357,21 +401,152 @@ void Hud::DrawFuseSlots(int fuseCount)
     const float screenHeight = GetCanvasHeight();
 
     // 負の個数を「ヒューズの表示なし」として扱い、ヒューズのない面でも電池のHUDを共用している。
-    if (fuseCount >= 0)
+    if (fuseCount < 0)
     {
-        AddRectangle(LeftMargin, screenHeight - FuseLayout::PanelBottomOffset, FuseLayout::PanelWidth, FuseLayout::PanelHeight, HudPalette::Panel);
-        const int clampedFuseCount = std::clamp(fuseCount, 0, FuseSlotCount);
-        for (int i = 0; i < FuseSlotCount; ++i)
+        m_ShownFuseCount = -1;
+        m_FuseFlyTimer = -1.0f;
+        return;
+    }
+
+    // 数が増えたら、拾ったヒューズが飛ぶ演出を始める（面の始めに初めて見た数は演出しない）
+    const int clampedFuseCount = std::clamp(fuseCount, 0, FuseSlotCount);
+    if (m_ShownFuseCount >= 0 && clampedFuseCount > m_ShownFuseCount)
+    {
+        m_FuseFlyTimer = 0.0f;
+        m_FuseFlyIndex = clampedFuseCount - 1;
+    }
+    m_ShownFuseCount = clampedFuseCount;
+    if (m_FuseFlyTimer >= 0.0f)
+    {
+        m_FuseFlyTimer += Application::GetDeltaTime();
+        if (m_FuseFlyTimer >= FuseLayout::FlyEndSeconds)
         {
-            AddRectangle(
-                FuseLayout::FirstSlotX + static_cast<float>(i) * FuseLayout::SlotSpacing,
-                screenHeight - FuseLayout::SlotBottomOffset,
-                FuseLayout::SlotWidth,
-                FuseLayout::SlotHeight,
-                i < clampedFuseCount ? HudPalette::Collected : HudPalette::Inactive
-            );
+            m_FuseFlyTimer = -1.0f;
         }
     }
+    // 飛んでいる途中のヒューズは、着くまで枠を空けておく
+    const bool flying = m_FuseFlyTimer >= 0.0f && m_FuseFlyTimer < FuseLayout::FlyArriveSeconds;
+
+    // 枠・「ヒューズ」の文字・ヒューズの形3つ・「1/3」の数（3本そろうと数を金色にする）
+    AddRectangle(LeftMargin, screenHeight - FuseLayout::PanelBottomOffset, GaugePanelWidth, FuseLayout::PanelHeight, HudPalette::Panel);
+    AddText(GaugeLabelX, screenHeight - FuseLayout::LabelBottomOffset,
+        "ヒューズ", GaugeLayout::LabelPixelSize, HudPalette::Text);
+    for (int i = 0; i < FuseSlotCount; ++i)
+    {
+        const float slotX = FuseLayout::FirstSlotX + static_cast<float>(i) * FuseLayout::SlotSpacing;
+        const float slotY = screenHeight - FuseLayout::SlotBottomOffset;
+        // 着いた直後は、枠を明るく光らせてから消している
+        if (m_FuseFlyTimer >= FuseLayout::FlyArriveSeconds && i == m_FuseFlyIndex)
+        {
+            const float flash = 1.0f - (m_FuseFlyTimer - FuseLayout::FlyArriveSeconds) /
+                (FuseLayout::FlyEndSeconds - FuseLayout::FlyArriveSeconds);
+            Color flashColor = FuseLayout::ArriveFlashColor;
+            flashColor.w *= std::clamp(flash, 0.0f, 1.0f);
+            const float pad = FuseLayout::ArriveFlashPadding;
+            AddRectangle(slotX - pad, slotY - pad,
+                FuseLayout::IconWidth * FuseLayout::SlotScale + pad * 2.0f,
+                FuseLayout::IconHeight * FuseLayout::SlotScale + pad * 2.0f, flashColor);
+        }
+        const bool collected = i < clampedFuseCount && !(flying && i == m_FuseFlyIndex);
+        AddFuseIcon(slotX, slotY, FuseLayout::SlotScale, collected, 1.0f);
+    }
+    const int shownCount = flying ? clampedFuseCount - 1 : clampedFuseCount;
+    AddText(FuseLayout::CountX, screenHeight - FuseLayout::CountBottomOffset,
+        std::to_string(shownCount) + "/" + std::to_string(FuseSlotCount), FuseLayout::CountPixelSize,
+        shownCount >= FuseSlotCount ? FuseLayout::CompleteColor : HudPalette::Text);
+}
+
+void Hud::DrawFuseCollectFly(int fuseCount)
+{
+    if (fuseCount < 0 || m_FuseFlyTimer < 0.0f || m_FuseFlyTimer >= FuseLayout::FlyArriveSeconds)
+    {
+        return;
+    }
+    const float screenWidth = GetCanvasWidth();
+    const float screenHeight = GetCanvasHeight();
+    const float t = m_FuseFlyTimer;
+
+    // 真ん中の位置と、着く先（左下の枠のヒューズの真ん中）
+    const Vector2 center(screenWidth * 0.5f, screenHeight * FuseLayout::FlyCenterHeightRate);
+    const Vector2 target(
+        FuseLayout::FirstSlotX + static_cast<float>(m_FuseFlyIndex) * FuseLayout::SlotSpacing +
+            FuseLayout::IconWidth * FuseLayout::SlotScale * 0.5f,
+        screenHeight - FuseLayout::SlotBottomOffset + FuseLayout::IconHeight * FuseLayout::SlotScale * 0.5f);
+
+    // 出る（小さい所から大きく、薄い所から濃く）→ 止まって見せる → 加速しながら左下へ吸い込まれて小さくなる
+    float scale = FuseLayout::FlyScale;
+    float alpha = 1.0f;
+    float textAlpha = 1.0f;
+    Vector2 position = center;
+    if (t < FuseLayout::FlyAppearSeconds)
+    {
+        const float appear = t / FuseLayout::FlyAppearSeconds;
+        const float eased = appear * appear * (3.0f - 2.0f * appear);
+        scale = FuseLayout::FlyStartScale + (FuseLayout::FlyScale - FuseLayout::FlyStartScale) * eased;
+        alpha = appear;
+        textAlpha = appear;
+    }
+    else if (t >= FuseLayout::FlyHoldEndSeconds)
+    {
+        const float move = (t - FuseLayout::FlyHoldEndSeconds) /
+            (FuseLayout::FlyArriveSeconds - FuseLayout::FlyHoldEndSeconds);
+        const float eased = move * move;
+        position = Vector2::Lerp(center, target, eased);
+        scale = FuseLayout::FlyScale + (FuseLayout::SlotScale - FuseLayout::FlyScale) * eased;
+        textAlpha = std::clamp(1.0f - move * 2.0f, 0.0f, 1.0f);
+    }
+
+    const float iconWidth = FuseLayout::IconWidth * scale;
+    const float iconHeight = FuseLayout::IconHeight * scale;
+    AddFuseIcon(position.x - iconWidth * 0.5f, position.y - iconHeight * 0.5f, scale, true, alpha);
+
+    // 「ヒューズ 2/3」（真ん中に止まっている間だけ。動き出したら消える）
+    if (textAlpha > 0.0f)
+    {
+        const std::string text = "ヒューズ " + std::to_string(m_FuseFlyIndex + 1) + "/" + std::to_string(FuseSlotCount);
+        const float textY = center.y + FuseLayout::IconHeight * FuseLayout::FlyScale * 0.5f + FuseLayout::FlyTextGap;
+        const float textWidth = TextWidth(text, FuseLayout::FlyTextPixelSize);
+        const float pad = FuseLayout::FlyTextPadding;
+        Color panelColor = HudPalette::Panel;
+        panelColor.w *= textAlpha;
+        AddRectangle((screenWidth - textWidth) * 0.5f - pad, textY - pad,
+            textWidth + pad * 2.0f, GlyphRows * FuseLayout::FlyTextPixelSize + pad * 2.0f, panelColor);
+        Color textColor = m_FuseFlyIndex + 1 >= FuseSlotCount ? FuseLayout::CompleteColor : HudPalette::Text;
+        textColor.w *= textAlpha;
+        AddCenteredText(textY, text, FuseLayout::FlyTextPixelSize, textColor);
+    }
+}
+
+void Hud::AddFuseIcon(float x, float y, float scale, bool collected, float alpha)
+{
+    // 色に全体の濃さを掛けている
+    const auto fade = [alpha](Color color)
+        {
+            color.w *= alpha;
+            return color;
+        };
+    const Color cap = fade(collected ? FuseLayout::CapColor : FuseLayout::EmptyColor);
+    const Color glass = fade(collected ? FuseLayout::GlassColor : FuseLayout::EmptyGlassColor);
+    const float capWidth = FuseLayout::CapWidth * scale;
+    const float width = FuseLayout::IconWidth * scale;
+    const float height = FuseLayout::IconHeight * scale;
+
+    // ガラスの筒（両端の口金の間）
+    AddRectangle(x + capWidth, y + FuseLayout::GlassInset * scale,
+        width - capWidth * 2.0f, FuseLayout::GlassHeight * scale, glass);
+    // 両端の真鍮の口金
+    AddRectangle(x, y, capWidth, height, cap);
+    AddRectangle(x + width - capWidth, y, capWidth, height, cap);
+    if (!collected)
+    {
+        return;
+    }
+    // 中の光る線と、口金の継ぎ目
+    AddRectangle(x + capWidth, y + FuseLayout::WireInset * scale,
+        width - capWidth * 2.0f, FuseLayout::WireHeight * scale, fade(FuseLayout::WireColor));
+    AddRectangle(x + FuseLayout::CapSeamX * scale, y, FuseLayout::CapSeamWidth * scale, height, fade(FuseLayout::SeamColor));
+    AddRectangle(x + width - (FuseLayout::CapSeamX + FuseLayout::CapSeamWidth) * scale, y,
+        FuseLayout::CapSeamWidth * scale, height, fade(FuseLayout::SeamColor));
 }
 
 void Hud::DrawGauges(const Player& player)

@@ -209,6 +209,11 @@ private:
     void DrawEvidenceCount();
     void DrawReticle(bool hasInteractionTarget, const DirectX::SimpleMath::Color& reticleColor);
     void DrawFuseSlots(int fuseCount);
+    // ヒューズを拾った瞬間に、画面の真ん中に大きく出したヒューズを、左下の枠の空いていた場所へ吸い込ませている
+    void DrawFuseCollectFly(int fuseCount);
+    // ヒューズの形（両端の真鍮の口金・ガラスの筒・中の線）を、左上 (x, y)・大きさの倍率 scale で四角形を並べて描いている。
+    // collected が false なら、まだ持っていない印として暗い影だけを描く。alpha は全体の濃さ
+    void AddFuseIcon(float x, float y, float scale, bool collected, float alpha);
     void DrawGauges(const Player& player);
     void DrawInteractionPrompt(std::string_view interactionPrompt, bool interactionLocked);
     void DrawBatteryNotice(const Player& player);
@@ -247,4 +252,9 @@ private:
     std::vector<VERTEX_3D> m_Vertices;
     float m_TopRightOffset = 0.0f;
     bool m_EvidenceVisible = true;
+    // ヒューズの数を最後に見た値（-1 はまだ見ていない。面の始めから持っていた分は演出しない）、
+    // 拾ったヒューズが左下へ飛ぶ演出の経過秒（負なら演出していない）と、飛んでいく先の枠の番号
+    int m_ShownFuseCount = -1;
+    float m_FuseFlyTimer = -1.0f;
+    int m_FuseFlyIndex = 0;
 };

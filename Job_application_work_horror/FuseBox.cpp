@@ -12,6 +12,7 @@
 #include "ScreenDustOverlay.h"
 #include "PropModel.h"
 
+#include <algorithm>
 #include <array>
 
 using namespace DirectX::SimpleMath;
@@ -137,8 +138,17 @@ const char* FuseBox::GetInteractionPrompt() const
             : "先に主電源を復旧する";
     }
 
-    return Core::Game::GetInstance()->GetItemCount() < RequiredFuseCount
-        ? "ヒューズが3本必要"
+    // 足りないときは、あと何本要るかと今の本数を出す（「必要」の文字で、HUD が照準と文字を赤くする）
+    static_assert(RequiredFuseCount == 3, "あと何本の文章は3本の場合だけ用意している");
+    constexpr std::array<const char*, RequiredFuseCount> ShortagePrompts =
+    {
+        "ヒューズがあと3本必要（0/3）",
+        "ヒューズがあと2本必要（1/3）",
+        "ヒューズがあと1本必要（2/3）",
+    };
+    const int fuseCount = Core::Game::GetInstance()->GetItemCount();
+    return fuseCount < RequiredFuseCount
+        ? ShortagePrompts[static_cast<size_t>((std::max)(fuseCount, 0))]
         : "電力を復旧する";
 }
 
