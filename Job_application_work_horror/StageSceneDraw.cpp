@@ -77,8 +77,11 @@ void StageScene::Draw(Camera* camera)
     // どの目的・知らせ・ヒントを出すかの優先順位は、SelectStage1Objectiveにまとめている。
     const std::string objectiveText = SelectStage1Objective(MakeObjectiveInput());
 
-    // 右上の電波は、心拍と同じ影の近さで本数を減らしている
-    m_Hud.SetSignalThreat(ComputeThreatRate(*player));
+    // 右上の電波は、心拍と同じ影の近さで本数を減らしている。死亡演出の間は0本（圏外）まで落としている
+    const bool deathActive = m_Death.IsActive() || m_Surveillance.IsCaughtActive();
+    // 復帰した直後も、余韻が残っている間は電波の戻りを遅らせている（審査会対応：怖さの追加）
+    const float recoveryBlend = m_DeathRecoveryGlow / DeathRecoveryGlowSeconds;
+    m_Hud.SetSignalThreat(deathActive ? 1.0f : (std::max)(ComputeThreatRate(*player), recoveryBlend));
     // 目的表示なしの設定では、何をすべきかを説明しない静かな画面にしている。
     m_Hud.Draw(
         *player,
@@ -237,10 +240,23 @@ void StageScene::DrawScreenFades()
         m_Hud.DrawChapterCard(
             "1階", "ヒューズを集めて電力を復旧する", m_StageVisualTimer);
     }
-    // 監視カメラの確認で捕まったときは、画面を暗くしている
+    // 監視カメラの確認で捕まったときは、ノイズを重ねてから画面を暗くしている
     if (m_Surveillance.IsCaughtActive())
     {
+        m_Hud.DrawDeathStatic(m_Surveillance.GetCaughtNoiseStrength(), m_Surveillance.ShowCaughtDeathText());
         m_Hud.DrawBlink(m_Surveillance.GetCaughtFadeRate() * Hud::CaughtDarkness);
+    }
+    // 天井裏の足音・廊下の濁流・書類保管室の影に捕まったとき（死亡演出）も、同じくノイズを重ねてから画面を暗くしている
+    if (m_Death.IsActive())
+    {
+        m_Hud.DrawDeathStatic(m_Death.GetDeathNoiseStrength(), m_Death.ShowDeathText());
+        m_Hud.DrawBlink(m_Death.GetFadeRate() * Hud::CaughtDarkness);
+    }
+    else if (m_DeathRecoveryGlow > 0.0f)
+    {
+        // 復帰した直後も、電波障害の余韻だけを少し残している（画面は暗くしない）
+        const float glowRate = m_DeathRecoveryGlow / DeathRecoveryGlowSeconds;
+        m_Hud.DrawDeathStatic(glowRate * DeathRecoveryGlowPeakNoise, false);
     }
     // 最後のドアの先の階段を上っている間は、上の段へ近づくにつれて画面をなめらかに暗くし、上り切る頃に真っ暗にしている（2面へ続く）
     if (m_Objects.exitTrigger != nullptr && m_Objects.exitTrigger->IsEscaping() && m_Objects.exitTrigger->IsStairClimb())

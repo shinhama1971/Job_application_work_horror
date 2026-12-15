@@ -133,6 +133,9 @@ void StageScene::ResetProgressState()
     m_StageVisualTimer = 0.0f;
     m_ExitOmenSequence.Reset();
     m_AmbientSounds.Reset();
+    m_Death.Reset();
+    m_FuseCheckpointInitialized = false;
+    m_DeathRecoveryGlow = 0.0f;
     m_CeilingStalker.Reset();
     m_CorridorStretch.Reset();
     m_CorridorFlood.Reset();
@@ -354,12 +357,20 @@ void StageScene::Update()
         return;
     }
 
+    // 最後にヒューズを取った地点（死亡演出の戻り先）は、面が始まって最初にここへ来たときのプレイヤーの位置にしている。
+    if (!m_FuseCheckpointInitialized)
+    {
+        m_LastFuseCheckpoint = player->GetPosition();
+        m_FuseCheckpointInitialized = true;
+    }
     // 映像の確認中と捕まっている間は操作できないので、操作できるかの判定より前に更新している。
     if (m_Surveillance.Update(*player, Application::GetDeltaTime()))
     {
         // 巡回をすべて終えたら、記録端末の完了の知らせを出している。
         m_EvidenceNoticeTimer = EvidenceNoticeSeconds;
     }
+    // 天井裏の足音・廊下の濁流・書類保管室の影による死亡演出（審査会対応）も、操作できない間に進めている。
+    UpdateDeathSequence(*player, Application::GetDeltaTime());
     // 暗証番号の入力画面も、操作できない間に入力を受け取るため、操作できるかの判定より前に更新している。
     m_KeypadDoor.Update(*player, Application::GetDeltaTime());
     // 操作できない間（映像の確認・捕まっている間）も呼び、途中の物音を打ち切れるようにしている。
@@ -381,6 +392,40 @@ void StageScene::Update()
 
     // 調べる対象を選び、Eキー（A）で調べている
     m_InteractionSystem.Update(*player);
+}
+
+// 死亡演出を始めている（審査会対応：天井裏の足音・廊下の濁流・書類保管室の影に捕まったときに共通で呼ぶ）。
+// 音・画面パルスは各脅威側ですでに鳴らしているため、ここでは操作停止・捕まった回数の記録・演出の開始だけをしている。
+// すでに演出中なら何もしない（CaughtSequence::Startがfalseを返す。二重に捕まらないように）。
+void StageScene::StartDeath(Player& player, CaughtSequence::Reason reason)
+{
+    if (!m_Death.Start(reason))
+    {
+        return;
+    }
+    player.SetCanControl(false);
+    Core::Game::GetInstance()->RegisterCaught();
+}
+
+// 死亡演出を進め、暗転しきったら最後にヒューズを取った地点（まだなら開始地点）へ戻している。
+// ヒューズの本数・ループを通った回数など、ほかの進行は変えていない。
+void StageScene::UpdateDeathSequence(Player& player, float deltaTime)
+{
+    // 復帰後の余韻（電波がすぐには全快しない演出）は、死亡演出中かどうかに関わらず減らしている。
+    m_DeathRecoveryGlow = (std::max)(0.0f, m_DeathRecoveryGlow - deltaTime);
+
+    m_Death.Advance(deltaTime);
+    if (!m_Death.IsReadyToRecover())
+    {
+        return;
+    }
+
+    player.SetPosition(m_LastFuseCheckpoint);
+    player.RestoreStamina();
+    player.SetCanControl(true);
+    m_Death.Complete();
+    // 審査会対応：復帰した直後も、しばらく電波が本調子に戻らない余韻を残している。
+    m_DeathRecoveryGlow = DeathRecoveryGlowSeconds;
 }
 
 // 描画の設定と画面効果を普段の値に戻し、配置で作ったObjectを破棄している

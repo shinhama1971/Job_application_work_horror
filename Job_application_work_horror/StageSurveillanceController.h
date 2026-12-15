@@ -48,6 +48,9 @@ public:
     // 捕まった直後の暗転の濃さを返している。
     bool IsCaughtActive() const { return m_Caught.IsActive(); }
     float GetCaughtFadeRate() const { return m_Caught.GetFadeRate(); }
+    // 死亡演出（ノイズの強さと「SIGNAL LOST」を出してよいか）をHud::DrawDeathStaticへ渡すために返している。
+    float GetCaughtNoiseStrength() const { return m_Caught.GetDeathNoiseStrength(); }
+    bool ShowCaughtDeathText() const { return m_Caught.ShowDeathText(); }
 
     // 1面の目的表示に、現地確認の残り時間や知らせを書き込んでいる。
     void FillObjectiveInput(Stage1ObjectiveInput& input, const Player& player) const;

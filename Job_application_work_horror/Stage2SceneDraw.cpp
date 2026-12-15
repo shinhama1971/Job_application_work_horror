@@ -87,7 +87,8 @@ void Stage2Scene::Draw(Camera* camera)
     }
     // 普段のHUD（2面はヒューズがないので-1を渡している）。右上の電波は、影の危険度で本数を減らしている
     const float threatRate = ComputeThreatRate(*player, true);
-    m_Hud.SetSignalThreat(threatRate);
+    // 死亡演出の間は、電波を0本（圏外）まで落としてから画面のノイズへつなげている
+    m_Hud.SetSignalThreat(m_CaughtSequence.IsActive() ? 1.0f : threatRate);
     m_Hud.Draw(*player, -1, m_InteractionSystem.GetPrompt(),
         game->IsGuideEnabled() ? objective : std::string_view{});
     if (showStatusPanel)
@@ -264,6 +265,9 @@ void Stage2Scene::DrawScreenFades()
     // 捕まったときは画面を暗くしている
     if (m_CaughtSequence.IsActive())
     {
+        m_Hud.DrawDeathStatic(
+            m_CaughtSequence.GetDeathNoiseStrength(),
+            m_CaughtSequence.ShowDeathText());
         const float caughtFade = m_CaughtSequence.GetFadeRate();
         m_Hud.DrawBlink(caughtFade * Hud::CaughtDarkness);
     }

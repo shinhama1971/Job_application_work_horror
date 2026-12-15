@@ -145,6 +145,10 @@ public:
         int caughtCount);
     // まばたきのように画面全体を暗くしている
     void DrawBlink(float opacity, float maximumOpacity = DefaultBlinkMaxOpacity);
+    // 死亡演出（審査会「怖さがない」「死ぬ要素」への対応）：電波障害のような横の帯を画面全体に重ね、
+    // showText の間だけ中央に「SIGNAL LOST」を赤と青緑のにじみで出している。
+    // noiseStrength・showText は CaughtSequence::GetDeathNoiseStrength / ShowDeathText をそのまま渡す。
+    void DrawDeathStatic(float noiseStrength, bool showText);
     // ためた頂点を捨てている
     void Uninit();
 

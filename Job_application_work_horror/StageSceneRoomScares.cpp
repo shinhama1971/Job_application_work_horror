@@ -100,6 +100,8 @@ bool StageScene::UpdateArchiveStalker(Player& player, float deltaTime)
         EventFeedback::Rumble(ArchiveStalkerCaughtRumble);
         m_ArchiveStalkerNotice = "影に触れられた 電池を奪われた";
         m_ArchiveStalkerNoticeTimer = ArchiveStalkerCaughtNoticeSeconds;
+        // 審査会対応：書類保管室の影に捕まったら驚かせる・電池を奪うだけでなく、本当の失敗（死亡演出）にしている。
+        StartDeath(player, CaughtSequence::Reason::ArchiveStalker);
     }
     return result.Visible && input.Lit;
 }

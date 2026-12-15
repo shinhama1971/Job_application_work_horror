@@ -158,6 +158,11 @@ void StageScene::UpdateFusePickup()
     if (currentFuseCount > m_LastFuseCount)
     {
         m_LastFuseCount = currentFuseCount;
+        // 死亡演出（審査会対応）の戻り先を、ここで拾った地点に更新している。
+        if (Player* player = m_Objects.player; player != nullptr)
+        {
+            m_LastFuseCheckpoint = player->GetPosition();
+        }
         m_ProgressHintTimer = 0.0f;
         m_FuseNoticeTimer = FuseNoticeSeconds;
         const float fuseCount = static_cast<float>(currentFuseCount);

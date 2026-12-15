@@ -12,6 +12,7 @@
 #include "StagePowerSequence.h"
 #include "ExitOmenSequence.h"
 #include "StageSurveillanceController.h"
+#include "CaughtSequence.h"
 #include "Stage1Layout.h"
 #include "Stage1Objective.h"
 #include "Stage1AmbientSounds.h"
@@ -74,6 +75,9 @@ private:
     void UpdateTimersAndHints(class Player& player, float deltaTime);
     // ヒューズを拾った瞬間の知らせと、電力が戻った後の影の片付け
     void UpdateFusePickup();
+    // 死亡演出（審査会対応）：天井裏の足音・廊下の濁流・書類保管室の影に捕まったときに始め、進めている。
+    void StartDeath(class Player& player, CaughtSequence::Reason reason);
+    void UpdateDeathSequence(class Player& player, float deltaTime);
     // 非常用充電器を使ったとき
     void UpdateEmergencyCharger(class Player& player);
     // 各演出と仕組みを順に更新する
@@ -101,7 +105,7 @@ private:
     // 姿の見えない物音を鳴らしてよいか（台本の演出や監視映像と重ならないか）を判断している。
     bool IsAmbientSoundAllowed() const;
     // 電力が戻った後に一度だけ、天井裏の足音が照明を消しながら迫ってくる演出を進めている
-    void UpdateCeilingStalker(const class Player& player, float deltaTime);
+    void UpdateCeilingStalker(class Player& player, float deltaTime);
     // ループ廊下で振り返ると、廊下が伸びて見える（Stage1CorridorStretch の倍率をカメラへ渡している）
     void UpdateCorridorStretch(const class Player& player, float deltaTime);
     // 呼吸する壁（Stage1EventSettings.h の BreathingWallFaces）を探して格子にし、壁と一緒に動く扉・照明・小物を記録している（配置を読み直したら、もう一度探す）
@@ -300,6 +304,16 @@ private:
     // ループ廊下を通った回数、前フレームのヒューズの数、ヒューズの知らせ、影の知らせと状態
     int m_CorridorLoopCount = 0;
     int m_LastFuseCount = 0;
+    // 死亡演出のタイマーと、最後にヒューズを取った地点（戻り先。1本も取っていなければ開始地点のまま）。
+    // 開始地点は決め打ちの座標を持たず、面が始まって最初に呼ばれたUpdateでプレイヤーのいる位置を読んで決めている。
+    CaughtSequence m_Death;
+    DirectX::SimpleMath::Vector3 m_LastFuseCheckpoint;
+    bool m_FuseCheckpointInitialized = false;
+    // 死亡演出から復帰した直後も、電波がすぐには全快しない余韻（審査会対応：怖さの追加）。
+    // DeathRecoveryGlowSeconds をかけて0まで減らし、その割合ぶんだけ電波障害と電波の本数を戻している。
+    static constexpr float DeathRecoveryGlowSeconds = 2.2f;
+    static constexpr float DeathRecoveryGlowPeakNoise = 0.55f;
+    float m_DeathRecoveryGlow = 0.0f;
     float m_FuseNoticeTimer = 0.0f;
     float m_FuseWatcherNoticeTimer = 0.0f;
     FuseWatcherState m_FuseWatcherState = FuseWatcherState::None;

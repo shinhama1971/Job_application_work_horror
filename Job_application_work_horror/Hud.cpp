@@ -840,6 +840,59 @@ void Hud::DrawBlink(float opacity, float maximumOpacity)
     Flush();
 }
 
+// 死亡演出（審査会「怖さがない」「死ぬ要素」への対応）：電波障害のような横の帯を画面全体に重ね、
+// showText の間だけ中央に「SIGNAL LOST」を赤と青緑のにじみで出している。
+// 色のにじみ・帯の考え方は1面の前の導入の「通信途絶」と同じ（SignalTextLayout、HudText.h）。
+void Hud::DrawDeathStatic(float noiseStrength, bool showText)
+{
+    using namespace HudText;
+    using namespace SignalTextLayout;
+
+    const float noise = (std::clamp)(noiseStrength, 0.0f, 1.0f);
+    if (noise <= 0.0f)
+    {
+        return;
+    }
+
+    // 文字の大きさと横のずれの幅、帯の本数・出る確率・高さの幅、帯の色（ほぼ黒いにじんだ緑）
+    constexpr float DeathTextPixelSize = 7.0f;
+    constexpr float DeathTextJitter = 30.0f;
+    constexpr int DeathBandCount = 14;
+    constexpr float DeathBandSeedStep = 7.3f;
+    constexpr float DeathBandShowLevel = 0.45f;
+    constexpr float DeathBandHeightRange = 8.0f;
+    const Color DeathBandColor(0.0f, 0.004f, 0.003f, 0.9f);
+
+    m_Vertices.clear();
+    const float screenWidth = GetCanvasWidth();
+    const float screenHeight = GetCanvasHeight();
+    const float noiseStep = std::floor(m_HudTime * NoiseStepsPerSecond);
+
+    // 画面全体に乱れた帯を重ねている（出るかどうかも乱数で決め、ノイズが弱い間は帯もまばらにしている）
+    for (int band = 0; band < DeathBandCount; ++band)
+    {
+        const float seed = noiseStep * BarSeedStep + static_cast<float>(band) * DeathBandSeedStep;
+        if (NoiseHash(seed + 9.0f) > DeathBandShowLevel)
+        {
+            const float y = NoiseHash(seed) * screenHeight;
+            const float height = BarHeightBase + NoiseHash(seed + 1.0f) * DeathBandHeightRange;
+            AddRectangle(0.0f, y, screenWidth, height, Faded(DeathBandColor, noise));
+        }
+    }
+
+    if (showText)
+    {
+        constexpr std::string_view DeathText = "SIGNAL LOST";
+        const float width = TextWidth(DeathText, DeathTextPixelSize);
+        const float x = (screenWidth - width) * 0.5f + (NoiseHash(noiseStep) - 0.5f) * DeathTextJitter * noise;
+        const float y = (screenHeight - DeathTextPixelSize * GlyphRows) * 0.5f;
+        AddText(x - SignalLostSplit * noise, y, DeathText, DeathTextPixelSize, Faded(SignalLostCyan, noise));
+        AddText(x, y, DeathText, DeathTextPixelSize, Faded(SignalLostRed, noise));
+    }
+
+    Flush();
+}
+
 // ためた頂点を捨てている
 void Hud::Uninit()
 {

@@ -420,6 +420,9 @@ void StageScene::UpdateCorridorFlood(Player& player, float deltaTime)
             game->PlayAudioCue(SOUND_CUE_SCARE, CorridorFloodCaughtScare.Pitch, CorridorFloodCaughtScare.Volume);
             EventFeedback::HorrorPulse(*game->GetPostProcess(), CorridorFloodCaughtPulse);
             EventFeedback::Rumble(CorridorFloodCaughtRumble);
+            // 審査会対応：濁流に飲まれたら驚かせるだけでなく、本当の失敗（死亡演出）にしている。
+            // 周回のやり直し自体は、この下のRestartが今までどおり開始地点の部屋へ戻している。
+            StartDeath(player, CaughtSequence::Reason::CorridorFlood);
             break;
         case Stage1CorridorFlood::CueType::Restart:
         {

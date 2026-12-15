@@ -17,7 +17,13 @@ public:
         // 最後の追跡で影に追いつかれた
         FinalPursuit,
         // 足音を聞きつけて追ってくる影に捕まった
-        NoiseStalker
+        NoiseStalker,
+        // 1面：天井裏の足音に追いつかれた
+        CeilingStalker,
+        // 1面：廊下の濁流に飲まれた
+        CorridorFlood,
+        // 1面：書類保管室の影に捕まった
+        ArchiveStalker
     };
 
 private:
@@ -73,5 +79,25 @@ public:
     float GetFadeRate() const noexcept
     {
         return (std::clamp)(m_Timer / FadeTime, 0.0f, 1.0f);
+    }
+
+    // 死亡演出（審査会の指摘対応）：捕まった瞬間から DeathNoiseRampTime 秒でノイズが最大になり、
+    // 復帰するまでそのまま強いノイズを保つ。DeathTextDelay 秒たつと「SIGNAL LOST」の文字を出してよい。
+    // Hud::DrawDeathStatic へそのまま渡している。
+    static constexpr float DeathNoiseRampTime = 0.3f;
+    static constexpr float DeathTextDelay = 0.15f;
+
+    float GetDeathNoiseStrength() const noexcept
+    {
+        if (!IsActive())
+        {
+            return 0.0f;
+        }
+        return (std::clamp)(m_Timer / DeathNoiseRampTime, 0.0f, 1.0f);
+    }
+
+    bool ShowDeathText() const noexcept
+    {
+        return IsActive() && m_Timer >= DeathTextDelay;
     }
 };

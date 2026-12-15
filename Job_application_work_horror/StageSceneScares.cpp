@@ -460,7 +460,7 @@ void StageScene::StartFuseWatcher(int fuseCount)
         fuseCount == FirstFuseWatcherPickup ? FuseWatcherSecondPulse : FuseWatcherThirdPulse);
 }
 
-void StageScene::UpdateCeilingStalker(const Player& player, float deltaTime)
+void StageScene::UpdateCeilingStalker(Player& player, float deltaTime)
 {
     Core::Game* game = Core::Game::GetInstance();
     if (game->IsPowerRestored())
@@ -517,6 +517,8 @@ void StageScene::UpdateCeilingStalker(const Player& player, float deltaTime)
                 CeilingStalkerCaughtSound.Pitch, CeilingStalkerCaughtSound.Volume);
             EventFeedback::HorrorPulse(*game->GetPostProcess(), CeilingStalkerCaughtPulse);
             EventFeedback::Rumble(CeilingStalkerCaughtRumble);
+            // 審査会対応：追いつかれたら驚かせるだけでなく、本当の失敗（死亡演出）にしている。
+            StartDeath(player, CaughtSequence::Reason::CeilingStalker);
             break;
         case Stage1CeilingStalker::CueType::LightOn:
             // 足音の後に出口の演出が北の角の照明を使い始めていたら、点け直さずに任せる
