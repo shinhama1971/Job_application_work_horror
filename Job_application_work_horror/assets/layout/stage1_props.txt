@@ -149,7 +149,7 @@ prop PropServiceBox    205  -82 118    10 30 24   cabinetMetal none 12 1 model s
 # --- 長く何もなかった壁際の目印（審査会で「壁に近づくと何も見えない」と言われ、壁に寄ったときに形の分かる物を置いた）。
 #     壁の文字・暗証番号の手がかり・ヒューズと鍵の候補の場所・扉の前は避けている
 # 中央ホールの北の壁（z=40 の手前）
-prop PropHallCabinetWest     -93.15  -88  31    36 22 14   cabinetMetal none 14 1 model cabinet
+prop PropHallCabinetWest     -61.9  -88  31    36 22 14   cabinetMetal none 14 1 model cabinet
 prop PropHallCrateEast        95  -93  30    14 14 14   debrisColor none 6 1 model crate
 prop PropHallShelfEast       118.6  -77  33    30 44 10   shelfColor none 10 1 model shelf_short
 # 中央ホールの南西の壁（z=-70 の奥）
@@ -165,7 +165,7 @@ prop PropArchiveShelf1  -160 -77 70    80 44 6    shelfColor none 10 1 model she
 prop PropArchiveShelf2  -111.1 -77 100   90 44 6    shelfColor none 10 1 model shelf_long
 prop PropArchiveShelf3  -155 -77 130   90 44 6    shelfColor none 10 1 model shelf_long
 prop PropArchiveShelf4  -115 -77 158   100 44 6   shelfColor none 10 1 model shelf_long
-prop PropArchiveDesk    -200 -89 160   26 20 14   cabinetMetal none 12 1 model cabinet
+prop PropArchiveDesk    -203.33 -89 170.74   26 20 14   cabinetMetal none 12 1 model cabinet
 
 # --- 暗証番号の扉の先の部屋（閉じ込められて鍵を探す部屋）の書類棚
 # 南北に長い棚4列を、端を交互に開けて並べ、入口から一番奥までジグザグの通路にしている（入口からは奥が見えない）。
@@ -319,7 +319,7 @@ place BatteryItem                    -130 -95 120
 place Stage1RecorderHall             95 -86 30 yaw 0
 place Stage1RecorderSouthWestHall    -308 -75 -296 yaw -135
 place Stage1RecorderWestWing         -318 -75 -74 yaw -135
-place Stage1RecorderArchive          -196 -79 157 yaw -45
+place Stage1RecorderArchive          -196 -79 170.05 yaw -45
 place ScareTrigger_Corridor          0 -90 65 size 70 30 32
 place ScareTrigger_CorridorShadow    0 -99 150
 # 西棟の周りの天井の雨漏り（size の幅が、広がりきったときの水たまりの直径）
