@@ -223,14 +223,11 @@ namespace ChapterCardLayout
     constexpr float PanelMaxWidth = 760.0f;
     constexpr float PanelHeight = 142.0f;
     constexpr float PanelRaise = 88.0f;
-    // 色（不透明度に、見え方を掛ける）：画面全体の影、パネル、縁取りと章の名前、副題
+    // 色（不透明度に、見え方を掛ける）：画面全体の影、パネル、四隅の枠と章の名前、副題
     const Color ShadeColor(0.0f, 0.004f, 0.003f, 0.22f);
     const Color PanelColor(0.008f, 0.016f, 0.013f, 0.88f);
     const Color AccentColor(0.48f, 0.88f, 0.57f, 0.94f);
     const Color PaleColor(0.70f, 0.78f, 0.72f, 0.86f);
-    // 左の縁の幅、上の線の高さ
-    constexpr float AccentWidth = 5.0f;
-    constexpr float TopLineHeight = 2.0f;
     // 章の名前と副題：文字の大きさと、パネルの上からの位置
     constexpr float ChapterPixelSize = 4.0f;
     constexpr float SubtitlePixelSize = 2.5f;
@@ -281,8 +278,8 @@ void Hud::DrawChapterCard(
 
     AddRectangle(0.0f, 0.0f, screenWidth, screenHeight, shade);
     AddRectangle(panelX, panelY, panelWidth, PanelHeight, panel);
-    AddRectangle(panelX, panelY, AccentWidth, PanelHeight, accent);
-    AddRectangle(panelX, panelY, panelWidth, TopLineHeight, accent);
+    // プレイ中の HUD と同じ、無線機の画面の四隅だけの枠
+    AddCornerFrame(panelX, panelY, panelWidth, PanelHeight, accent);
 
     // 章の名前は英字の想定なので、文字数（バイト数）から幅を出して中央に置いている
     const float chapterWidth =
@@ -304,16 +301,16 @@ namespace GuideLayout
     constexpr float NearDistance = 28.0f;
     constexpr float BehindFacing = -0.55f;
     constexpr float SideFacing = 0.65f;
-    // パネル：文字の大きさ、文字の左右の余白、位置、高さ、左の縁の幅、文字の位置、色（地・縁・文字）
+    // パネル：文字の大きさ、文字の左右の余白、位置、高さ、文字の位置、色（地・四隅の枠・文字）。
+    // 上の目的の欄と同じ、無線機の画面の四隅だけの枠にしている
     constexpr float PixelSize = 2.0f;
     constexpr float HorizontalPadding = 28.0f;
     constexpr float PanelX = 34.0f;
     constexpr float PanelY = 76.0f;
     constexpr float PanelHeight = 30.0f;
-    constexpr float AccentWidth = 3.0f;
     constexpr float TextIndent = 14.0f;
     constexpr float TextTop = 8.0f;
-    const Color PanelColor(0.004f, 0.010f, 0.008f, 0.72f);
+    const Color PanelColor(0.010f, 0.024f, 0.018f, 0.58f);
     const Color AccentColor(0.42f, 0.72f, 0.48f, 0.82f);
     const Color TextColor(0.58f, 0.76f, 0.62f, 0.88f);
 }
@@ -375,7 +372,7 @@ void Hud::DrawObjectiveGuide(
 
     m_Vertices.clear();
     AddRectangle(PanelX, PanelY, panelWidth, PanelHeight, PanelColor);
-    AddRectangle(PanelX, PanelY, AccentWidth, PanelHeight, AccentColor);
+    AddCornerFrame(PanelX, PanelY, panelWidth, PanelHeight, AccentColor);
     AddText(PanelX + TextIndent, PanelY + TextTop, text, PixelSize, TextColor);
     Flush();
 }

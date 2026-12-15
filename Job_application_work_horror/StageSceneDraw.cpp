@@ -77,6 +77,8 @@ void StageScene::Draw(Camera* camera)
     // どの目的・知らせ・ヒントを出すかの優先順位は、SelectStage1Objectiveにまとめている。
     const std::string objectiveText = SelectStage1Objective(MakeObjectiveInput());
 
+    // 右上の電波は、心拍と同じ影の近さで本数を減らしている
+    m_Hud.SetSignalThreat(ComputeThreatRate(*player));
     // 目的表示なしの設定では、何をすべきかを説明しない静かな画面にしている。
     m_Hud.Draw(
         *player,

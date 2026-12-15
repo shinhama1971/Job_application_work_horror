@@ -153,6 +153,8 @@ public:
     void SetTopRightOffset(float offset) { m_TopRightOffset = offset; }
     // 右上の「記録 0 / 4」を出すか（外の森は記録を置いていないので出さない）
     void SetEvidenceVisible(bool visible) { m_EvidenceVisible = visible; }
+    // 右上の電波の本数を減らす、影の近さ（0〜1。1面は心拍と同じ影の近さ、2面は物音で寄ってくる影の危険度）
+    void SetSignalThreat(float threat) { m_SignalThreat = threat; }
     // 2面の右上に縦に並ぶ「状態パネル（高さ58）」と「危険ゲージ（高さ40）」に、すき間（8ずつ）を足した高さ。
     // 危険ゲージは出たり消えたりするため、出ていないときも場所を空けておき、下の表示が上下に動かないようにしている。
     static constexpr float Stage2StatusReservedHeight = 58.0f + 8.0f + 40.0f + 8.0f;
@@ -208,18 +210,25 @@ private:
     void DrawObjective(std::string_view objectiveText);
     void DrawEvidenceCount();
     void DrawReticle(bool hasInteractionTarget, const DirectX::SimpleMath::Color& reticleColor);
-    void DrawFuseSlots(int fuseCount);
+    // 左下の「調査員の端末」：ヒューズ（ヒューズのある面だけ）・ライト（電池の形）・息（走れる間だけ）を1つの枠に縦に並べている
+    void DrawTerminal(const Player& player, int fuseCount);
+    // 端末のヒューズの行（rowCenterY が行の真ん中の高さ）。拾ったヒューズが飛ぶ演出の時間も進めている
+    void DrawFuseSlots(int fuseCount, float rowCenterY);
     // ヒューズを拾った瞬間に、画面の真ん中に大きく出したヒューズを、左下の枠の空いていた場所へ吸い込ませている
     void DrawFuseCollectFly(int fuseCount);
     // ヒューズの形（両端の真鍮の口金・ガラスの筒・中の線）を、左上 (x, y)・大きさの倍率 scale で四角形を並べて描いている。
     // collected が false なら、まだ持っていない印として暗い影だけを描く。alpha は全体の濃さ
     void AddFuseIcon(float x, float y, float scale, bool collected, float alpha);
-    void DrawGauges(const Player& player);
     void DrawInteractionPrompt(std::string_view interactionPrompt, bool interactionLocked);
     void DrawBatteryNotice(const Player& player);
 
     // 色付きの四角形を1つためている（キャンバス座標）
     void AddRectangle(float x, float y, float width, float height, const DirectX::SimpleMath::Color& color);
+    // 四隅だけの枠（無線機・計測器の画面の見た目）をためている
+    void AddCornerFrame(float x, float y, float width, float height, const DirectX::SimpleMath::Color& color);
+    // 薄い地と四隅の枠に、枠の上の小さな見出し（前で四角が点滅する）を付けた欄をためている。legend が空なら見出しなし
+    void AddTerminalPanel(float x, float y, float width, float height,
+        const DirectX::SimpleMath::Color& frameColor, std::string_view legend);
     // 操作ボタンの印として、「E」と「A」の形を四角形で組み立てている
     void AddLetterE(float x, float y, float size, const DirectX::SimpleMath::Color& color);
     void AddLetterA(float x, float y, float size, const DirectX::SimpleMath::Color& color);
@@ -257,4 +266,9 @@ private:
     int m_ShownFuseCount = -1;
     float m_FuseFlyTimer = -1.0f;
     int m_FuseFlyIndex = 0;
+    // 端末のヒューズの行の、ヒューズの形の上の端（飛ぶ演出の着く先）
+    float m_FuseSlotY = 0.0f;
+    // 点滅と電波のちらつきに使う、HUD を描いた時間の合計（秒）と、電波の本数を減らす影の近さ（0〜1）
+    float m_HudTime = 0.0f;
+    float m_SignalThreat = 0.0f;
 };

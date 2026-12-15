@@ -1,6 +1,7 @@
 // ============================================================================
 // ファイルの役割: 目的・操作のヒント・電池の残りなど、ゲーム画面に重ねるUI（HUD）を描いている。
-// 主な技術: 四角形を並べた2D描画、画面の端を基準にした配置、状態に応じた表示
+// 主な技術: 四角形を並べた2D描画、画面の端を基準にした配置、状態に応じた表示、
+//           無線機・計測器の画面に見せる四隅だけの枠と点滅する見出し、影の近さで減る電波の本数
 // ============================================================================
 
 #include "Hud.h"
@@ -8,6 +9,7 @@
 #include "HudText.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 #include "Application.h"
@@ -27,9 +29,6 @@ namespace
     constexpr float RightMargin = 52.0f;
     constexpr float TopMargin = 28.0f;
     constexpr float NoticePadding = 14.0f;
-    // 左下のゲージの枠の幅と、名前の文字を置く x
-    constexpr float GaugePanelWidth = 230.0f;
-    constexpr float GaugeLabelX = 43.0f;
     // ヒューズの数（左下の3つの四角）
     constexpr int FuseSlotCount = Core::GameState::RequiredFuseCount;
     // 電池とスタミナの最大値（%）と、色を変える割合（電池：半分以下で黄、2割以下で赤。スタミナ：4割以下で黄、2割以下で赤）
@@ -48,32 +47,52 @@ namespace
         const Color Inactive = Color(0.16f, 0.19f, 0.18f, 0.85f);
     }
 
-    // 操作できるときだけ十字を広げ、操作できない対象は赤で知らせる。
+    // 調査員の無線機・計測器の画面に見せる共通の見た目（12月13日。審査会で「UIをもっと凝ってほしい」と言われたため）。
+    // 黒い四角の帯をやめ、薄い地に四隅だけの枠を描き、枠の上に小さな見出しを載せる。色は古い計測器の緑の蛍光色
+    namespace TerminalStyle
+    {
+        // 枠の角の線の長さと太さ、見出しの文字の大きさと、枠の上の端からの高さ
+        constexpr float CornerLength = 12.0f;
+        constexpr float CornerThickness = 2.0f;
+        constexpr float LegendPixelSize = 2.0f;
+        constexpr float LegendRise = 18.0f;
+        // 見出しの前で点滅する四角の大きさ・見出しとの間・点滅の周期（秒）
+        constexpr float BlinkDotSize = 6.0f;
+        constexpr float BlinkDotGap = 6.0f;
+        constexpr float BlinkPeriod = 1.0f;
+        const Color Fill = Color(0.010f, 0.024f, 0.018f, 0.58f);
+        const Color Phosphor = Color(0.58f, 0.86f, 0.64f, 0.92f);
+        const Color PhosphorDim = Color(0.40f, 0.62f, 0.46f, 0.72f);
+        const Color Warning = Color(0.92f, 0.68f, 0.16f, 0.95f);
+        const Color Danger = Color(0.92f, 0.24f, 0.16f, 0.95f);
+    }
+
+    // 照準：普段は小さな点だけ。調べられる物を見ると、点のまわりに四隅の枠が出る（緑。開かない物は赤）
     namespace ReticleLayout
     {
-        constexpr float TargetExtent = 11.0f;
-        constexpr float CenterGap = 2.0f;
+        constexpr float DotSize = 3.0f;
+        constexpr float TargetHalfSize = 13.0f;
+        constexpr float TargetCornerLength = 6.0f;
         constexpr float StrokeWidth = 2.0f;
-        constexpr float IdleExtent = 9.0f;
+        const Color IdleColor = Color(0.88f, 0.92f, 0.90f, 0.70f);
         const Color LockedColor = Color(0.92f, 0.28f, 0.20f, 0.96f);
         const Color TargetColor = Color(0.62f, 0.92f, 0.70f, 0.98f);
     }
 
-    // 左上に目的を置き、必要な幅だけ文字の後ろを暗くする。
+    // 左上の目的：「受信中の指示」の見出しの下に、四隅の枠で囲んで出す（目的地の方向の欄がすぐ下にあるので、高さは前のまま）
     namespace ObjectiveLayout
     {
         constexpr float TextPixelSize = 3.0f;
         constexpr float CharacterWidth = 18.0f;
         constexpr float PanelExtraWidth = 24.0f;
         constexpr float PanelHeight = 39.0f;
-        constexpr float AccentWidth = 4.0f;
         constexpr float TextX = 48.0f;
         constexpr float TextY = 37.0f;
         const Color SafeColor = Color(0.52f, 0.92f, 0.58f, 0.95f);
         const Color DefaultColor = Color(0.88f, 0.82f, 0.62f, 0.95f);
     }
 
-    // 記録と電池の知らせの高さ、文字サイズ、上下の間隔を揃える。
+    // 右上：電波の強さ（影が近いほど本数が減る）と、記録の数を1つの枠に並べる。電池の知らせはその上
     namespace TopRightNoticeLayout
     {
         constexpr float EvidencePanelY = 74.0f;
@@ -82,25 +101,61 @@ namespace
         constexpr float TextPixelSize = 2.0f;
         const Color EvidenceCompleteColor = Color(0.92f, 0.78f, 0.34f, 0.96f);
         const Color EvidenceProgressColor = Color(0.62f, 0.78f, 0.70f, 0.88f);
+        // 電波の棒：本数、幅、間、一番低い棒の高さ、1本ごとに高くなる分、文字との間、記録との仕切りの幅
+        constexpr int SignalBarCount = 4;
+        constexpr float SignalBarWidth = 5.0f;
+        constexpr float SignalBarGap = 3.0f;
+        constexpr float SignalBarMinHeight = 5.0f;
+        constexpr float SignalBarStep = 3.0f;
+        constexpr float SignalLabelGap = 8.0f;
+        constexpr float SectionGap = 22.0f;
+        // 影の近さがこれを超えると、電波の本数が細かくちらつく。ちらつきの1コマの秒数
+        constexpr float SignalFlickerThreat = 0.35f;
+        constexpr float SignalFlickerSeconds = 0.12f;
+        // 記録の印（カセットテープの形）：幅・高さ・線の太さ・リールの大きさと位置・文字との間
+        constexpr float TapeWidth = 18.0f;
+        constexpr float TapeHeight = 12.0f;
+        constexpr float TapeStroke = 1.5f;
+        constexpr float TapeReelSize = 3.0f;
+        constexpr float TapeReelInset = 4.0f;
+        constexpr float TapeGap = 8.0f;
     }
 
-    // ヒューズ：左下の枠に「ヒューズ」の文字・ヒューズの形3つ・「1/3」の数を並べ、持っている分だけ明るくする。
-    // （前は小さな四角3つだけで、何の数か分からないと審査会で言われた）
+    // 左下の「調査員の端末」：ヒューズ・ライト・息を1つの枠に縦に並べる（ヒューズのない面と走れない間は、その行を出さない）
+    namespace TerminalLayout
+    {
+        // 枠の左の x・幅、画面の下の端との間、上下の余白、1行の高さ
+        constexpr float FrameX = 34.0f;
+        constexpr float FrameWidth = 250.0f;
+        constexpr float BottomMargin = 20.0f;
+        constexpr float PaddingY = 9.0f;
+        constexpr float RowHeight = 26.0f;
+        // 行の名前の x と文字の大きさ、値を置き始める x
+        constexpr float LabelX = 46.0f;
+        constexpr float LabelPixelSize = 2.0f;
+        constexpr float ValueX = 104.0f;
+        // ライト：電池の区切りの数・1区切りの幅・間・高さ、電池の頭（+極）の幅と高さ
+        constexpr int BatteryCells = 10;
+        constexpr float CellWidth = 12.0f;
+        constexpr float CellGap = 3.0f;
+        constexpr float CellHeight = 12.0f;
+        constexpr float BatteryCapWidth = 3.0f;
+        constexpr float BatteryCapHeight = 6.0f;
+        // 息：細い線の高さと、長さを4つに分ける目盛りの数
+        constexpr float BreathHeight = 4.0f;
+        constexpr int BreathTicks = 4;
+        constexpr float BreathTickHeight = 8.0f;
+        const Color BatteryNormalColor = Color(0.42f, 0.82f, 0.48f, 0.95f);
+        const Color StaminaNormalColor = Color(0.34f, 0.70f, 0.86f, 0.95f);
+    }
+
+    // ヒューズの行：ヒューズの形3つ・「1/3」の数。拾った瞬間は真ん中に大きく出して、この行へ吸い込ませる
     namespace FuseLayout
     {
-        // 枠（電池のゲージの枠と同じ幅）
-        constexpr float PanelBottomOffset = 112.0f;
-        constexpr float PanelHeight = 36.0f;
-        // 「ヒューズ」の文字の高さ（下の端から）
-        constexpr float LabelBottomOffset = 99.0f;
-        // ヒューズの形：1つ目の x（ゲージの棒の始まりと揃える）、並べる間隔、上の端（下の端から）、大きさの倍率
-        constexpr float FirstSlotX = 104.0f;
+        // ヒューズの形：並べる間隔、大きさの倍率、「1/3」の数の x と文字の大きさ
         constexpr float SlotSpacing = 36.0f;
-        constexpr float SlotBottomOffset = 101.5f;
         constexpr float SlotScale = 1.25f;
-        // 「1/3」の数：x、高さ（下の端から）、文字の大きさ
         constexpr float CountX = 214.0f;
-        constexpr float CountBottomOffset = 101.0f;
         constexpr float CountPixelSize = 2.0f;
         // ヒューズの形の元の大きさ（倍率1のとき。口金の幅・ガラスの筒の高さと上の余白・中の線の高さと上の余白）
         constexpr float IconWidth = 24.0f;
@@ -140,45 +195,18 @@ namespace
         const Color ArriveFlashColor = Color(0.98f, 0.92f, 0.62f, 0.85f);
     }
 
-    // 電池とスタミナで横位置と文字の大きさを揃え、縦位置と高さを分ける。
-    namespace GaugeLayout
-    {
-        constexpr float BatteryFillBottomOffset = 57.0f;
-        constexpr float BatteryPanelBottomOffset = 66.0f;
-        constexpr float BatteryLabelBottomOffset = 58.0f;
-        constexpr float BatteryPanelHeight = 30.0f;
-        constexpr float BatteryFillHeight = 12.0f;
-        constexpr float StaminaPanelBottomOffset = 32.0f;
-        constexpr float StaminaLabelBottomOffset = 26.0f;
-        constexpr float StaminaFillBottomOffset = 25.0f;
-        constexpr float StaminaPanelHeight = 24.0f;
-        constexpr float StaminaFillHeight = 10.0f;
-        constexpr float LabelPixelSize = 1.5f;
-        constexpr float FillX = 104.0f;
-        constexpr float FillWidth = 152.0f;
-        const Color BatteryNormalColor = Color(0.42f, 0.82f, 0.48f, 0.95f);
-        const Color StaminaNormalColor = Color(0.34f, 0.70f, 0.86f, 0.95f);
-        const Color BatteryDangerColor = Color(0.92f, 0.18f, 0.12f, 0.95f);
-        const Color BatteryWarningColor = Color(0.92f, 0.68f, 0.16f, 0.95f);
-        const Color StaminaDangerColor = Color(0.90f, 0.25f, 0.16f, 0.95f);
-        const Color StaminaWarningColor = Color(0.90f, 0.62f, 0.16f, 0.95f);
-    }
-
-    // 操作キーの枠を固定し、操作名の長さに合わせて全体の幅を広げる。
+    // 調べる操作：照準のすぐ右に、キーの枠と操作の名前を出す（前は画面の下の中央で、目を離さないと読めなかった）
     namespace InteractionPromptLayout
     {
-        constexpr float PanelExtraWidth = 88.0f;
-        constexpr float PanelHeight = 58.0f;
-        constexpr float PanelBottomOffset = 106.0f;
-        constexpr float KeyPanelInset = 10.0f;
-        constexpr float KeyPanelWidth = 44.0f;
-        constexpr float KeyPanelHeight = 38.0f;
-        constexpr float KeyGlyphX = 20.0f;
-        constexpr float KeyGlyphY = 17.0f;
-        constexpr float KeyGlyphSize = 24.0f;
-        constexpr float TextX = 68.0f;
-        constexpr float TextY = 22.0f;
-        constexpr float TextPixelSize = 2.0f;
+        // 照準からの間、キーの枠の大きさ、キーの印の大きさと枠の中の位置
+        constexpr float OffsetX = 24.0f;
+        constexpr float KeyBoxSize = 30.0f;
+        constexpr float KeyGlyphSize = 14.0f;
+        constexpr float KeyGlyphInset = 8.0f;
+        // 名前の文字：キーの枠との間、文字の大きさ、後ろの地の左右の余白（壁や扉の色に負けないよう、地はほかの欄より濃い）
+        constexpr float TextGap = 10.0f;
+        constexpr float TextPixelSize = 2.5f;
+        constexpr float TextPadding = 6.0f;
         const Color LockedTextColor = Color(0.85f, 0.22f, 0.18f, 0.95f);
     }
 
@@ -296,6 +324,8 @@ void Hud::Draw(
         return;
     }
     m_Vertices.clear();
+    // 点滅と電波のちらつきに使う時計
+    m_HudTime += Application::GetDeltaTime();
 
     // 調べる対象がある・開かない対象のときは、照準の色を緑・赤に変えている
     const bool hasInteractionTarget = !interactionPrompt.empty();
@@ -310,19 +340,54 @@ void Hud::Draw(
         ? ReticleLayout::LockedColor
         : (hasInteractionTarget
             ? ReticleLayout::TargetColor
-            : HudPalette::Text);
+            : ReticleLayout::IdleColor);
 
     DrawObjective(objectiveText);
     DrawEvidenceCount();
     DrawReticle(hasInteractionTarget, reticleColor);
-    DrawFuseSlots(fuseCount);
-    DrawGauges(player);
+    DrawTerminal(player, fuseCount);
     DrawInteractionPrompt(interactionPrompt, interactionLocked);
     DrawBatteryNotice(player);
     // 拾ったヒューズが飛ぶ演出は、ほかの表示の上に重ねる
     DrawFuseCollectFly(fuseCount);
 
     Flush();
+}
+
+void Hud::AddCornerFrame(float x, float y, float width, float height, const Color& color)
+{
+    using namespace TerminalStyle;
+    const float length = (std::min)({ CornerLength, width * 0.5f, height * 0.5f });
+    const float t = CornerThickness;
+    const float right = x + width;
+    const float bottom = y + height;
+    // 左上・右上・左下・右下の順に、横の線と縦の線を1本ずつ
+    AddRectangle(x, y, length, t, color);
+    AddRectangle(x, y, t, length, color);
+    AddRectangle(right - length, y, length, t, color);
+    AddRectangle(right - t, y, t, length, color);
+    AddRectangle(x, bottom - t, length, t, color);
+    AddRectangle(x, bottom - length, t, length, color);
+    AddRectangle(right - length, bottom - t, length, t, color);
+    AddRectangle(right - t, bottom - length, t, length, color);
+}
+
+void Hud::AddTerminalPanel(float x, float y, float width, float height, const Color& frameColor, std::string_view legend)
+{
+    using namespace TerminalStyle;
+    AddRectangle(x, y, width, height, Fill);
+    AddCornerFrame(x, y, width, height, frameColor);
+    if (legend.empty())
+    {
+        return;
+    }
+    // 見出しの前の四角は、受信しているように1秒ごとに点いたり消えたりする
+    const float legendY = y - LegendRise;
+    if (std::fmod(m_HudTime, BlinkPeriod) < BlinkPeriod * 0.5f)
+    {
+        AddRectangle(x, legendY + (LegendPixelSize * GlyphRows - BlinkDotSize) * 0.5f, BlinkDotSize, BlinkDotSize, frameColor);
+    }
+    AddText(x + BlinkDotSize + BlinkDotGap, legendY, legend, LegendPixelSize, PhosphorDim);
 }
 
 void Hud::DrawObjective(std::string_view objectiveText)
@@ -343,64 +408,205 @@ void Hud::DrawObjective(std::string_view objectiveText)
             ? ObjectiveLayout::SafeColor
             : ObjectiveLayout::DefaultColor;
 
-        AddRectangle(LeftMargin, TopMargin, objectiveWidth, ObjectiveLayout::PanelHeight, HudPalette::Panel);
-        AddRectangle(LeftMargin, TopMargin, ObjectiveLayout::AccentWidth, ObjectiveLayout::PanelHeight, objectiveColor);
+        AddTerminalPanel(LeftMargin, TopMargin, objectiveWidth, ObjectiveLayout::PanelHeight, objectiveColor, "受信中の指示");
         AddText(ObjectiveLayout::TextX, ObjectiveLayout::TextY, objectiveText, ObjectiveLayout::TextPixelSize, objectiveColor);
     }
 }
 
 void Hud::DrawEvidenceCount()
 {
+    using namespace TopRightNoticeLayout;
     const float screenWidth = GetCanvasWidth();
 
-    // 任意で探せる情報（記録の数）は、必ず進める目的より控えめに表示し、両方を同時に分かるようにしている。
-    // リザルト画面で数える探索の要素も、クリアする前から分かる表示にしている。
+    // 電波の強さ：影が近いほど棒が減り（4本→0本）、近い間は本数が細かくちらつく。0本なら「圏外」
+    const float threat = std::clamp(m_SignalThreat, 0.0f, 1.0f);
+    int bars = static_cast<int>(std::lround(static_cast<float>(SignalBarCount) * (1.0f - threat)));
+    if (threat > SignalFlickerThreat)
+    {
+        // 時間を区切った番号から作る、決まった乱れ（同じコマの間は同じ本数）
+        const unsigned frame = static_cast<unsigned>(m_HudTime / SignalFlickerSeconds);
+        const unsigned hash = (frame * 2654435761u) >> 29;
+        bars -= static_cast<int>(hash % 2u);
+    }
+    bars = std::clamp(bars, 0, SignalBarCount);
+    const Color signalColor = bars >= 3 ? TerminalStyle::Phosphor
+        : (bars == 2 ? TerminalStyle::Warning : TerminalStyle::Danger);
+    const std::string_view signalLabel = bars == 0 ? "圏外" : "電波";
+
+    // 記録の数（任意で探す物なので、必ず進める目的より控えめに出す）
     Core::Game* game = Core::Game::GetInstance();
     const int evidenceCount = game != nullptr
         ? (std::clamp)(game->GetEvidenceCollected(), 0, Core::GameState::TotalEvidenceCount)
         : 0;
     const std::string evidenceText =
-        "記録 " + std::to_string(evidenceCount) + " / " +
+        "記録 " + std::to_string(evidenceCount) + "/" +
         std::to_string(Core::GameState::TotalEvidenceCount);
-    const float evidenceWidth =
-        static_cast<float>(CountDisplayedCharacters(evidenceText)) *
-        TopRightNoticeLayout::TextPixelSize * GlyphAdvance;
-    const float evidenceX = screenWidth - evidenceWidth - RightMargin;
     const Color evidenceColor = evidenceCount >= Core::GameState::TotalEvidenceCount
-        ? TopRightNoticeLayout::EvidenceCompleteColor
-        : TopRightNoticeLayout::EvidenceProgressColor;
+        ? EvidenceCompleteColor
+        : EvidenceProgressColor;
+
+    // 右から並べる：［電波 ▂▄▆█］［▣ 記録 0/4］
+    const float labelWidth = TextWidth(signalLabel, TextPixelSize);
+    const float barsWidth = static_cast<float>(SignalBarCount) * (SignalBarWidth + SignalBarGap) - SignalBarGap;
+    const float signalWidth = labelWidth + SignalLabelGap + barsWidth;
+    const float evidenceWidth = m_EvidenceVisible
+        ? SectionGap + TapeWidth + TapeGap + TextWidth(evidenceText, TextPixelSize)
+        : 0.0f;
+    const float contentWidth = signalWidth + evidenceWidth;
+    const float contentX = screenWidth - contentWidth - RightMargin;
+    const float panelY = EvidencePanelY + m_TopRightOffset;
+    const float textY = EvidenceTextY + m_TopRightOffset;
+    const float textBottom = textY + GlyphRows * TextPixelSize;
+
+    AddTerminalPanel(contentX - NoticePadding, panelY, contentWidth + NoticePadding * 2.0f, PanelHeight, signalColor, {});
+    AddText(contentX, textY, signalLabel, TextPixelSize, signalColor);
+    const float barsX = contentX + labelWidth + SignalLabelGap;
+    for (int i = 0; i < SignalBarCount; ++i)
+    {
+        const float height = SignalBarMinHeight + SignalBarStep * static_cast<float>(i);
+        AddRectangle(barsX + static_cast<float>(i) * (SignalBarWidth + SignalBarGap), textBottom - height,
+            SignalBarWidth, height, i < bars ? signalColor : HudPalette::Inactive);
+    }
+
     if (m_EvidenceVisible)
     {
-        AddRectangle(evidenceX - NoticePadding, TopRightNoticeLayout::EvidencePanelY + m_TopRightOffset,
-            evidenceWidth + NoticePadding * 2.0f, TopRightNoticeLayout::PanelHeight, HudPalette::Panel);
-        AddText(evidenceX, TopRightNoticeLayout::EvidenceTextY + m_TopRightOffset,
-            evidenceText, TopRightNoticeLayout::TextPixelSize, evidenceColor);
+        // カセットテープの形（外の枠と2つのリール）と「記録 0/4」
+        const float tapeX = contentX + signalWidth + SectionGap;
+        const float tapeY = textBottom - TapeHeight - (GlyphRows * TextPixelSize - TapeHeight) * 0.5f;
+        AddRectangle(tapeX, tapeY, TapeWidth, TapeStroke, evidenceColor);
+        AddRectangle(tapeX, tapeY + TapeHeight - TapeStroke, TapeWidth, TapeStroke, evidenceColor);
+        AddRectangle(tapeX, tapeY, TapeStroke, TapeHeight, evidenceColor);
+        AddRectangle(tapeX + TapeWidth - TapeStroke, tapeY, TapeStroke, TapeHeight, evidenceColor);
+        const float reelY = tapeY + (TapeHeight - TapeReelSize) * 0.5f;
+        AddRectangle(tapeX + TapeReelInset, reelY, TapeReelSize, TapeReelSize, evidenceColor);
+        AddRectangle(tapeX + TapeWidth - TapeReelInset - TapeReelSize, reelY, TapeReelSize, TapeReelSize, evidenceColor);
+        AddText(tapeX + TapeWidth + TapeGap, textY, evidenceText, TextPixelSize, evidenceColor);
     }
 }
 
 void Hud::DrawReticle(bool hasInteractionTarget, const Color& reticleColor)
 {
-    const float screenWidth = GetCanvasWidth();
-    const float screenHeight = GetCanvasHeight();
+    using namespace ReticleLayout;
+    const float centerX = GetCanvasWidth() * 0.5f;
+    const float centerY = GetCanvasHeight() * 0.5f;
 
-    // 視線の位置だけを伝える、小さな十字の照準を画面の中央に描いている。
-    const float reticleExtent = hasInteractionTarget ? ReticleLayout::TargetExtent : ReticleLayout::IdleExtent;
-    const float centerX = screenWidth * 0.5f;
-    const float centerY = screenHeight * 0.5f;
-    const float stroke = ReticleLayout::StrokeWidth;
-    const float gap = ReticleLayout::CenterGap;
-    const float armLength = reticleExtent - gap;
-    AddRectangle(centerX - reticleExtent, centerY - stroke * 0.5f, armLength, stroke, reticleColor);
-    AddRectangle(centerX + gap, centerY - stroke * 0.5f, armLength, stroke, reticleColor);
-    AddRectangle(centerX - stroke * 0.5f, centerY - reticleExtent, stroke, armLength, reticleColor);
-    AddRectangle(centerX - stroke * 0.5f, centerY + gap, stroke, armLength, reticleColor);
+    // 普段は小さな点だけ。調べられる物を見ているときは、点のまわりを四隅の枠で囲む
+    AddRectangle(centerX - DotSize * 0.5f, centerY - DotSize * 0.5f, DotSize, DotSize, reticleColor);
+    if (!hasInteractionTarget)
+    {
+        return;
+    }
+    const float left = centerX - TargetHalfSize;
+    const float top = centerY - TargetHalfSize;
+    const float right = centerX + TargetHalfSize;
+    const float bottom = centerY + TargetHalfSize;
+    const float length = TargetCornerLength;
+    const float t = StrokeWidth;
+    AddRectangle(left, top, length, t, reticleColor);
+    AddRectangle(left, top, t, length, reticleColor);
+    AddRectangle(right - length, top, length, t, reticleColor);
+    AddRectangle(right - t, top, t, length, reticleColor);
+    AddRectangle(left, bottom - t, length, t, reticleColor);
+    AddRectangle(left, bottom - length, t, length, reticleColor);
+    AddRectangle(right - length, bottom - t, length, t, reticleColor);
+    AddRectangle(right - t, bottom - length, t, length, reticleColor);
 }
 
-void Hud::DrawFuseSlots(int fuseCount)
+void Hud::DrawTerminal(const Player& player, int fuseCount)
 {
+    using namespace TerminalLayout;
     const float screenHeight = GetCanvasHeight();
 
-    // 負の個数を「ヒューズの表示なし」として扱い、ヒューズのない面でも電池のHUDを共用している。
+    // 出す行（上から）：ヒューズ（ヒューズのある面だけ）・ライト・息（走れる間だけ）
+    const bool showFuses = fuseCount >= 0;
+    const bool showBreath = player.IsSprintAllowed();
+    const int rows = (showFuses ? 1 : 0) + 1 + (showBreath ? 1 : 0);
+    const float frameHeight = PaddingY * 2.0f + RowHeight * static_cast<float>(rows);
+    const float frameY = screenHeight - BottomMargin - frameHeight;
+
+    // 電池が2割以下なら、枠も赤くして知らせる
+    const float batteryRate = std::clamp(player.GetBattery() / GaugeMaximum, 0.0f, 1.0f);
+    const Color frameColor = batteryRate <= BatteryDangerRate ? TerminalStyle::Danger : TerminalStyle::Phosphor;
+    AddTerminalPanel(FrameX, frameY, FrameWidth, frameHeight, frameColor, "調査員の端末");
+
+    float rowTop = frameY + PaddingY;
+    const auto labelY = [](float top)
+        {
+            return top + (RowHeight - LabelPixelSize * GlyphRows) * 0.5f;
+        };
+
+    if (showFuses)
+    {
+        AddText(LabelX, labelY(rowTop), "ヒューズ", LabelPixelSize, HudPalette::Text);
+        DrawFuseSlots(fuseCount, rowTop + RowHeight * 0.5f);
+        rowTop += RowHeight;
+    }
+    else
+    {
+        DrawFuseSlots(fuseCount, 0.0f);
+    }
+
+    // ライト：電池の形（10の区切りと右の頭）。残りが半分以下で黄、2割以下で赤
+    Color batteryColor = BatteryNormalColor;
+    if (batteryRate <= BatteryDangerRate)
+    {
+        batteryColor = TerminalStyle::Danger;
+    }
+    else if (batteryRate <= BatteryWarningRate)
+    {
+        batteryColor = TerminalStyle::Warning;
+    }
+    AddText(LabelX, labelY(rowTop), "ライト", LabelPixelSize, HudPalette::Text);
+    const float cellY = rowTop + (RowHeight - CellHeight) * 0.5f;
+    const float filledCells = batteryRate * static_cast<float>(BatteryCells);
+    for (int i = 0; i < BatteryCells; ++i)
+    {
+        const float cellX = ValueX + static_cast<float>(i) * (CellWidth + CellGap);
+        AddRectangle(cellX, cellY, CellWidth, CellHeight, HudPalette::Inactive);
+        const float fill = std::clamp(filledCells - static_cast<float>(i), 0.0f, 1.0f);
+        if (fill > 0.0f)
+        {
+            AddRectangle(cellX, cellY, CellWidth * fill, CellHeight, batteryColor);
+        }
+    }
+    const float batteryRight = ValueX + static_cast<float>(BatteryCells) * (CellWidth + CellGap) - CellGap;
+    AddRectangle(batteryRight + 1.0f, rowTop + (RowHeight - BatteryCapHeight) * 0.5f,
+        BatteryCapWidth, BatteryCapHeight, HudPalette::Inactive);
+    rowTop += RowHeight;
+
+    // 息（スタミナ）：細い線と目盛り。4割以下で黄、2割以下で赤。走れない間は行ごと出さない
+    if (showBreath)
+    {
+        const float staminaRate = std::clamp(player.GetStamina() / GaugeMaximum, 0.0f, 1.0f);
+        Color staminaColor = StaminaNormalColor;
+        if (staminaRate <= StaminaDangerRate)
+        {
+            staminaColor = TerminalStyle::Danger;
+        }
+        else if (staminaRate <= StaminaWarningRate)
+        {
+            staminaColor = TerminalStyle::Warning;
+        }
+        AddText(LabelX, labelY(rowTop), "息", LabelPixelSize, HudPalette::Text);
+        const float lineY = rowTop + (RowHeight - BreathHeight) * 0.5f;
+        AddRectangle(ValueX, lineY, batteryRight - ValueX, BreathHeight, HudPalette::Inactive);
+        if (staminaRate > 0.0f)
+        {
+            AddRectangle(ValueX, lineY, (batteryRight - ValueX) * staminaRate, BreathHeight, staminaColor);
+        }
+        const float tickY = rowTop + (RowHeight - BreathTickHeight) * 0.5f;
+        for (int i = 0; i <= BreathTicks; ++i)
+        {
+            const float tickX = ValueX + (batteryRight - ValueX - TerminalStyle::CornerThickness) *
+                static_cast<float>(i) / static_cast<float>(BreathTicks);
+            AddRectangle(tickX, tickY, TerminalStyle::CornerThickness * 0.5f, BreathTickHeight, TerminalStyle::PhosphorDim);
+        }
+    }
+}
+
+void Hud::DrawFuseSlots(int fuseCount, float rowCenterY)
+{
+    // 負の個数を「ヒューズの表示なし」として扱い、ヒューズのない面でも同じ端末の表示を使っている。
     if (fuseCount < 0)
     {
         m_ShownFuseCount = -1;
@@ -427,14 +633,12 @@ void Hud::DrawFuseSlots(int fuseCount)
     // 飛んでいる途中のヒューズは、着くまで枠を空けておく
     const bool flying = m_FuseFlyTimer >= 0.0f && m_FuseFlyTimer < FuseLayout::FlyArriveSeconds;
 
-    // 枠・「ヒューズ」の文字・ヒューズの形3つ・「1/3」の数（3本そろうと数を金色にする）
-    AddRectangle(LeftMargin, screenHeight - FuseLayout::PanelBottomOffset, GaugePanelWidth, FuseLayout::PanelHeight, HudPalette::Panel);
-    AddText(GaugeLabelX, screenHeight - FuseLayout::LabelBottomOffset,
-        "ヒューズ", GaugeLayout::LabelPixelSize, HudPalette::Text);
+    // ヒューズの形3つ・「1/3」の数（3本そろうと数を金色にする）。飛ぶ演出の着く先にするため、上の端を覚えておく
+    m_FuseSlotY = rowCenterY - FuseLayout::IconHeight * FuseLayout::SlotScale * 0.5f;
     for (int i = 0; i < FuseSlotCount; ++i)
     {
-        const float slotX = FuseLayout::FirstSlotX + static_cast<float>(i) * FuseLayout::SlotSpacing;
-        const float slotY = screenHeight - FuseLayout::SlotBottomOffset;
+        const float slotX = TerminalLayout::ValueX + static_cast<float>(i) * FuseLayout::SlotSpacing;
+        const float slotY = m_FuseSlotY;
         // 着いた直後は、枠を明るく光らせてから消している
         if (m_FuseFlyTimer >= FuseLayout::FlyArriveSeconds && i == m_FuseFlyIndex)
         {
@@ -451,7 +655,7 @@ void Hud::DrawFuseSlots(int fuseCount)
         AddFuseIcon(slotX, slotY, FuseLayout::SlotScale, collected, 1.0f);
     }
     const int shownCount = flying ? clampedFuseCount - 1 : clampedFuseCount;
-    AddText(FuseLayout::CountX, screenHeight - FuseLayout::CountBottomOffset,
+    AddText(FuseLayout::CountX, rowCenterY - GlyphRows * FuseLayout::CountPixelSize * 0.5f,
         std::to_string(shownCount) + "/" + std::to_string(FuseSlotCount), FuseLayout::CountPixelSize,
         shownCount >= FuseSlotCount ? FuseLayout::CompleteColor : HudPalette::Text);
 }
@@ -466,12 +670,12 @@ void Hud::DrawFuseCollectFly(int fuseCount)
     const float screenHeight = GetCanvasHeight();
     const float t = m_FuseFlyTimer;
 
-    // 真ん中の位置と、着く先（左下の枠のヒューズの真ん中）
+    // 真ん中の位置と、着く先（左下の端末のヒューズの行の真ん中）
     const Vector2 center(screenWidth * 0.5f, screenHeight * FuseLayout::FlyCenterHeightRate);
     const Vector2 target(
-        FuseLayout::FirstSlotX + static_cast<float>(m_FuseFlyIndex) * FuseLayout::SlotSpacing +
+        TerminalLayout::ValueX + static_cast<float>(m_FuseFlyIndex) * FuseLayout::SlotSpacing +
             FuseLayout::IconWidth * FuseLayout::SlotScale * 0.5f,
-        screenHeight - FuseLayout::SlotBottomOffset + FuseLayout::IconHeight * FuseLayout::SlotScale * 0.5f);
+        m_FuseSlotY + FuseLayout::IconHeight * FuseLayout::SlotScale * 0.5f);
 
     // 出る（小さい所から大きく、薄い所から濃く）→ 止まって見せる → 加速しながら左下へ吸い込まれて小さくなる
     float scale = FuseLayout::FlyScale;
@@ -507,10 +711,16 @@ void Hud::DrawFuseCollectFly(int fuseCount)
         const float textY = center.y + FuseLayout::IconHeight * FuseLayout::FlyScale * 0.5f + FuseLayout::FlyTextGap;
         const float textWidth = TextWidth(text, FuseLayout::FlyTextPixelSize);
         const float pad = FuseLayout::FlyTextPadding;
-        Color panelColor = HudPalette::Panel;
-        panelColor.w *= textAlpha;
-        AddRectangle((screenWidth - textWidth) * 0.5f - pad, textY - pad,
-            textWidth + pad * 2.0f, GlyphRows * FuseLayout::FlyTextPixelSize + pad * 2.0f, panelColor);
+        Color frameColor = m_FuseFlyIndex + 1 >= FuseSlotCount ? FuseLayout::CompleteColor : TerminalStyle::Phosphor;
+        frameColor.w *= textAlpha;
+        Color fillColor = TerminalStyle::Fill;
+        fillColor.w *= textAlpha;
+        const float panelX = (screenWidth - textWidth) * 0.5f - pad;
+        const float panelY = textY - pad;
+        const float panelWidth = textWidth + pad * 2.0f;
+        const float panelHeight = GlyphRows * FuseLayout::FlyTextPixelSize + pad * 2.0f;
+        AddRectangle(panelX, panelY, panelWidth, panelHeight, fillColor);
+        AddCornerFrame(panelX, panelY, panelWidth, panelHeight, frameColor);
         Color textColor = m_FuseFlyIndex + 1 >= FuseSlotCount ? FuseLayout::CompleteColor : HudPalette::Text;
         textColor.w *= textAlpha;
         AddCenteredText(textY, text, FuseLayout::FlyTextPixelSize, textColor);
@@ -549,100 +759,38 @@ void Hud::AddFuseIcon(float x, float y, float scale, bool collected, float alpha
         FuseLayout::CapSeamWidth * scale, height, fade(FuseLayout::SeamColor));
 }
 
-void Hud::DrawGauges(const Player& player)
-{
-    const float screenHeight = GetCanvasHeight();
-
-    // 懐中電灯の電池の枠と残りのゲージを描いている（50%以下で黄色、20%以下で赤）。
-    const float batteryRate = std::clamp(
-        player.GetBattery() / GaugeMaximum, 0.0f, 1.0f);
-    Color batteryColor = GaugeLayout::BatteryNormalColor;
-    if (batteryRate <= BatteryDangerRate)
-    {
-        batteryColor = GaugeLayout::BatteryDangerColor;
-    }
-    else if (batteryRate <= BatteryWarningRate)
-    {
-        batteryColor = GaugeLayout::BatteryWarningColor;
-    }
-
-    AddRectangle(LeftMargin, screenHeight - GaugeLayout::BatteryPanelBottomOffset, GaugePanelWidth, GaugeLayout::BatteryPanelHeight, HudPalette::Panel);
-    AddText(GaugeLabelX, screenHeight - GaugeLayout::BatteryLabelBottomOffset,
-        "ライト", GaugeLayout::LabelPixelSize, HudPalette::Text);
-    AddRectangle(GaugeLayout::FillX, screenHeight - GaugeLayout::BatteryFillBottomOffset,
-        GaugeLayout::FillWidth, GaugeLayout::BatteryFillHeight, HudPalette::Inactive);
-    if (batteryRate > 0.0f)
-    {
-        AddRectangle(GaugeLayout::FillX, screenHeight - GaugeLayout::BatteryFillBottomOffset,
-            GaugeLayout::FillWidth * batteryRate, GaugeLayout::BatteryFillHeight, batteryColor);
-    }
-
-    // スタミナのゲージの色（40%以下で黄色、20%以下で赤）
-    const float staminaRate = std::clamp(
-        player.GetStamina() / GaugeMaximum, 0.0f, 1.0f);
-    Color staminaColor = GaugeLayout::StaminaNormalColor;
-    if (staminaRate <= StaminaDangerRate)
-    {
-        staminaColor = GaugeLayout::StaminaDangerColor;
-    }
-    else if (staminaRate <= StaminaWarningRate)
-    {
-        staminaColor = GaugeLayout::StaminaWarningColor;
-    }
-
-    // 走れない間はスタミナを使わないため、ゲージ自体を出していない。
-    if (player.IsSprintAllowed())
-    {
-        AddRectangle(LeftMargin, screenHeight - GaugeLayout::StaminaPanelBottomOffset, GaugePanelWidth, GaugeLayout::StaminaPanelHeight, HudPalette::Panel);
-        AddText(GaugeLabelX, screenHeight - GaugeLayout::StaminaLabelBottomOffset,
-            "スタミナ", GaugeLayout::LabelPixelSize, HudPalette::Text);
-        AddRectangle(GaugeLayout::FillX, screenHeight - GaugeLayout::StaminaFillBottomOffset,
-            GaugeLayout::FillWidth, GaugeLayout::StaminaFillHeight, HudPalette::Inactive);
-        if (staminaRate > 0.0f)
-        {
-            AddRectangle(GaugeLayout::FillX, screenHeight - GaugeLayout::StaminaFillBottomOffset,
-                GaugeLayout::FillWidth * staminaRate, GaugeLayout::StaminaFillHeight, staminaColor);
-        }
-    }
-}
-
 void Hud::DrawInteractionPrompt(std::string_view interactionPrompt, bool interactionLocked)
 {
-    const float screenWidth = GetCanvasWidth();
-    const float screenHeight = GetCanvasHeight();
-
-    // 押すキーと、実行される操作の名前を一緒に表示している。
-    // ボタン名だけでは、拾う・開ける・脱出するのどれが起きるか分からなかったためである。
-    if (!interactionPrompt.empty())
+    using namespace InteractionPromptLayout;
+    if (interactionPrompt.empty())
     {
-        const Color promptColor = interactionLocked
-            ? InteractionPromptLayout::LockedTextColor
-            : HudPalette::Text;
-        const float promptTextWidth =
-            static_cast<float>(CountDisplayedCharacters(interactionPrompt)) *
-            InteractionPromptLayout::TextPixelSize * GlyphAdvance;
-        const float panelWidth = InteractionPromptLayout::PanelExtraWidth + promptTextWidth;
-        const float panelHeight = InteractionPromptLayout::PanelHeight;
-        const float panelX = (screenWidth - panelWidth) * 0.5f;
-        const float panelY = screenHeight - InteractionPromptLayout::PanelBottomOffset;
-
-        AddRectangle(panelX, panelY, panelWidth, panelHeight, HudPalette::Panel);
-        AddRectangle(panelX + InteractionPromptLayout::KeyPanelInset, panelY + InteractionPromptLayout::KeyPanelInset,
-            InteractionPromptLayout::KeyPanelWidth, InteractionPromptLayout::KeyPanelHeight, HudPalette::Inactive);
-        // コントローラーがつながっていればA、なければEの印を出している
-        if (Input::IsControllerConnected())
-        {
-            AddLetterA(panelX + InteractionPromptLayout::KeyGlyphX, panelY + InteractionPromptLayout::KeyGlyphY,
-                InteractionPromptLayout::KeyGlyphSize, promptColor);
-        }
-        else
-        {
-            AddLetterE(panelX + InteractionPromptLayout::KeyGlyphX, panelY + InteractionPromptLayout::KeyGlyphY,
-                InteractionPromptLayout::KeyGlyphSize, promptColor);
-        }
-        AddText(panelX + InteractionPromptLayout::TextX, panelY + InteractionPromptLayout::TextY,
-            interactionPrompt, InteractionPromptLayout::TextPixelSize, promptColor);
+        return;
     }
+    const float centerX = GetCanvasWidth() * 0.5f;
+    const float centerY = GetCanvasHeight() * 0.5f;
+
+    // 押すキーと、実行される操作の名前を、照準のすぐ右に並べている（目を離さずに読めるように）。
+    // ボタン名だけでは、拾う・開ける・脱出するのどれが起きるか分からなかったため、名前も出す
+    const Color promptColor = interactionLocked ? LockedTextColor : HudPalette::Text;
+    const Color frameColor = interactionLocked ? LockedTextColor : TerminalStyle::Phosphor;
+    const float keyX = centerX + OffsetX;
+    const float keyY = centerY - KeyBoxSize * 0.5f;
+    AddRectangle(keyX, keyY, KeyBoxSize, KeyBoxSize, HudPalette::Panel);
+    AddCornerFrame(keyX, keyY, KeyBoxSize, KeyBoxSize, frameColor);
+    // コントローラーがつながっていればA、なければEの印を出している
+    if (Input::IsControllerConnected())
+    {
+        AddLetterA(keyX + KeyGlyphInset, keyY + KeyGlyphInset, KeyGlyphSize, promptColor);
+    }
+    else
+    {
+        AddLetterE(keyX + KeyGlyphInset, keyY + KeyGlyphInset, KeyGlyphSize, promptColor);
+    }
+
+    const float textX = keyX + KeyBoxSize + TextGap;
+    const float textWidth = TextWidth(interactionPrompt, TextPixelSize);
+    AddRectangle(textX - TextPadding, keyY, textWidth + TextPadding * 2.0f, KeyBoxSize, HudPalette::Panel);
+    AddText(textX, centerY - GlyphRows * TextPixelSize * 0.5f, interactionPrompt, TextPixelSize, promptColor);
 }
 
 void Hud::DrawBatteryNotice(const Player& player)
@@ -663,12 +811,10 @@ void Hud::DrawBatteryNotice(const Player& player)
     }
     if (!batteryNotice.empty())
     {
-        const float noticeWidth =
-            static_cast<float>(CountDisplayedCharacters(batteryNotice)) *
-            TopRightNoticeLayout::TextPixelSize * GlyphAdvance;
+        const float noticeWidth = TextWidth(batteryNotice, TopRightNoticeLayout::TextPixelSize);
         const float noticeX = screenWidth - noticeWidth - RightMargin;
-        AddRectangle(noticeX - NoticePadding, TopMargin + m_TopRightOffset,
-            noticeWidth + NoticePadding * 2.0f, TopRightNoticeLayout::PanelHeight, HudPalette::Panel);
+        AddTerminalPanel(noticeX - NoticePadding, TopMargin + m_TopRightOffset,
+            noticeWidth + NoticePadding * 2.0f, TopRightNoticeLayout::PanelHeight, batteryNoticeColor, {});
         AddText(noticeX, BatteryNoticeLayout::TextY + m_TopRightOffset,
             batteryNotice, TopRightNoticeLayout::TextPixelSize, batteryNoticeColor);
     }

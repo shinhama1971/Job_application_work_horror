@@ -39,7 +39,7 @@ namespace Stage2StatusLayout
     constexpr float RightMargin = 34.0f;
     constexpr float PanelY = 28.0f;
     // 色：パネルの地、点いていない区画、進み具合の色（出口が開いた・まだ）、信号盤の色（青・黄・赤）
-    const Color DarkColor(0.004f, 0.010f, 0.008f, 0.72f);
+    const Color DarkColor(0.010f, 0.024f, 0.018f, 0.58f);
     const Color InactiveColor(0.12f, 0.15f, 0.14f, 0.88f);
     const Color ExitReadyColor(0.46f, 0.90f, 0.54f, 0.96f);
     const Color ProgressColor(0.80f, 0.66f, 0.38f, 0.94f);
@@ -53,8 +53,7 @@ namespace Stage2StatusLayout
     // 次に押す信号盤の色の暗さ（色に掛ける割合）と、そのときの不透明度
     constexpr float NextSignalDim = 0.58f;
     constexpr float NextSignalAlpha = 0.96f;
-    // 左の縁の幅、文字の位置（字下げ・上）と大きさ
-    constexpr float AccentWidth = 3.0f;
+    // 文字の位置（字下げ・上）と大きさ（枠は1面と同じ、無線機の画面の四隅だけの枠）
     constexpr float TextIndent = 14.0f;
     constexpr float TextTop = 8.0f;
     constexpr float TextPixelSize = 1.8f;
@@ -97,7 +96,7 @@ void Hud::DrawStage2Status(
     const Color active = exitReady ? ExitReadyColor : ProgressColor;
 
     AddRectangle(panelX, PanelY, PanelWidth, PanelHeight, DarkColor);
-    AddRectangle(panelX, PanelY, AccentWidth, PanelHeight, active);
+    AddCornerFrame(panelX, PanelY, PanelWidth, PanelHeight, active);
     AddText(panelX + TextIndent, PanelY + TextTop,
         exitReady ? "出口が開いた" :
             (signalActive ? "信号復旧 青 黄 赤" : "廊下の繰り返し"),
@@ -142,7 +141,7 @@ void Hud::DrawStage2Status(
             DangerBaseColor.B() + safeThreatRate * DangerColorShift.z,
             DangerBaseColor.A());
         AddRectangle(panelX, dangerPanelY, PanelWidth, DangerPanelHeight, DarkColor);
-        AddRectangle(panelX, dangerPanelY, AccentWidth, DangerPanelHeight, dangerColor);
+        AddCornerFrame(panelX, dangerPanelY, PanelWidth, DangerPanelHeight, dangerColor);
         AddText(panelX + TextIndent, dangerPanelY + DangerTextTop,
             "危険", TextPixelSize, dangerColor);
         AddRectangle(panelX + DangerBarX, dangerPanelY + DangerBarY,
@@ -320,13 +319,12 @@ void Hud::DrawQuietRecovery(float progressRate, float cooldown, bool success, bo
 
 namespace RadioLayout
 {
-    // 帯：左右の余白、幅の上限、高さ、下からの位置、地の色、左の縁の幅
+    // 帯：左右の余白、幅の上限、高さ、下からの位置、地の色（枠はプレイ中の HUD と同じ四隅だけの枠）
     constexpr float SideMargin = 120.0f;
     constexpr float MaxWidth = 1060.0f;
     constexpr float PanelHeight = 104.0f;
     constexpr float PanelBottom = 250.0f;
     const Color PanelColor(0.0f, 0.006f, 0.004f, 0.62f);
-    constexpr float AccentWidth = 4.0f;
     // 印と見出しの色（無線は緑、録音は琥珀色）と、縁・印・見出しの不透明度
     const Color RecordingAccent(0.95f, 0.66f, 0.26f, 1.0f);
     const Color RadioAccent(0.48f, 0.90f, 0.58f, 1.0f);
@@ -390,7 +388,7 @@ void Hud::DrawRadio(const RadioView& view)
         const Color accent = view.Recording ? RecordingAccent : RadioAccent;
         const Color headerColor = view.Recording ? RecordingHeader : RadioHeader;
         AddRectangle(panelX, panelY, panelWidth, PanelHeight, Faded(PanelColor, alpha));
-        AddRectangle(panelX, panelY, AccentWidth, PanelHeight, Color(accent.x, accent.y, accent.z, AccentAlpha * alpha));
+        AddCornerFrame(panelX, panelY, panelWidth, PanelHeight, Color(accent.x, accent.y, accent.z, AccentAlpha * alpha));
         // 見出し：無線の受信中は印が明滅し、録音の再生中は点いたまま
         if (view.Recording || std::fmod(view.Time, 1.0f) < BlinkOn)
         {

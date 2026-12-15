@@ -85,10 +85,11 @@ void Stage2Scene::Draw(Camera* camera)
     {
         DrawHidingView(*player);
     }
-    // 普段のHUD（2面はヒューズがないので-1を渡している）
+    // 普段のHUD（2面はヒューズがないので-1を渡している）。右上の電波は、影の危険度で本数を減らしている
+    const float threatRate = ComputeThreatRate(*player, true);
+    m_Hud.SetSignalThreat(threatRate);
     m_Hud.Draw(*player, -1, m_InteractionSystem.GetPrompt(),
         game->IsGuideEnabled() ? objective : std::string_view{});
-    const float threatRate = ComputeThreatRate(*player, true);
     if (showStatusPanel)
     {
         DrawStatusPanel(threatRate);
