@@ -268,6 +268,29 @@ void FuseBox::Draw(Camera* camera)
     context->DrawIndexed(static_cast<UINT>(m_Indices.size()), 0, 0);
 }
 
+bool FuseBox::GetRayTracingInstance(RayTracingInstance& instance) const
+{
+    if (m_Indices.empty())
+    {
+        return false;
+    }
+    // Draw と同じ置き方
+    instance.World = Matrix::CreateScale(m_Scale) *
+        Matrix::CreateFromYawPitchRoll(m_Rotation.y, m_Rotation.x, m_Rotation.z) *
+        Matrix::CreateTranslation(m_Position);
+    instance.Vertices = &m_Vertices;
+    instance.Indices = &m_Indices;
+    // 光る部位はないので、全部を1つ目の部位（光らない色）にする
+    instance.IndexCount = static_cast<unsigned int>(m_Indices.size());
+    instance.PartSplit = instance.IndexCount;
+    // 色は頂点の色で付けているので、マテリアルの色（白）をそのまま使う
+    instance.Albedo[0] = Color(MaterialDiffuse.x, MaterialDiffuse.y, MaterialDiffuse.z, 0.0f);
+    instance.Albedo[1] = instance.Albedo[0];
+    instance.Emission[0] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+    instance.Emission[1] = instance.Emission[0];
+    return true;
+}
+
 // 頂点データを解放している
 void FuseBox::Uninit()
 {

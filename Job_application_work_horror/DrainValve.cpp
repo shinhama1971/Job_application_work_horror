@@ -49,6 +49,42 @@ void DrainValve::BuildGeometry()
         },
         Vector3::One, m_Vertices, m_Indices);
     m_FixedIndexCount = ranges[2].Start;
+
+    // レイトレ用の頂点：ハンドルの頂点だけを、描くときと同じく壁から手前へずらす
+    // （BVH は物1つを1つの行列で置くので、ハンドルの位置を頂点に入れておく。回した角度は入れない）
+    m_RayTracingVertices = m_Vertices;
+    std::vector<bool> wheelVertex(m_Vertices.size(), false);
+    for (std::size_t i = m_FixedIndexCount; i < m_Indices.size(); ++i)
+    {
+        wheelVertex[m_Indices[i]] = true;
+    }
+    for (std::size_t v = 0; v < m_RayTracingVertices.size(); ++v)
+    {
+        if (wheelVertex[v])
+        {
+            m_RayTracingVertices[v].position.z -= WheelOffset;
+        }
+    }
+}
+
+bool DrainValve::GetRayTracingInstance(RayTracingInstance& instance) const
+{
+    if (m_Indices.empty())
+    {
+        return false;
+    }
+    instance.World = MakeWorldMatrix();
+    instance.Vertices = &m_RayTracingVertices;
+    instance.Indices = &m_Indices;
+    // 光る部位はないので、全部を1つ目の部位（光らない色）にする
+    instance.IndexCount = static_cast<unsigned int>(m_Indices.size());
+    instance.PartSplit = instance.IndexCount;
+    // 色は頂点の色で付けているので、マテリアルの色（白）をそのまま使う
+    instance.Albedo[0] = Color(MaterialDiffuse.x, MaterialDiffuse.y, MaterialDiffuse.z, 0.0f);
+    instance.Albedo[1] = instance.Albedo[0];
+    instance.Emission[0] = Color(0.0f, 0.0f, 0.0f, 0.0f);
+    instance.Emission[1] = instance.Emission[0];
+    return true;
 }
 
 Matrix DrainValve::MakeWorldMatrix() const
@@ -135,4 +171,5 @@ void DrainValve::Uninit()
 {
     m_Vertices.clear();
     m_Indices.clear();
+    m_RayTracingVertices.clear();
 }

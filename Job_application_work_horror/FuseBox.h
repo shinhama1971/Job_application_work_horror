@@ -42,6 +42,8 @@ public:
     void Draw(Camera* camera) override;
     bool UsesCameraCulling() const override { return true; }
     bool ContributesToReflection() const override { return true; }
+    // 水たまりと濡れた床のレイトレの反射に映す（ヒューズの差し込みで色が変わっても、形は同じなので作り直さない）
+    bool GetRayTracingInstance(RayTracingInstance& instance) const override;
     void Uninit() override;
 
     // 電力を入れる前で、スイッチなら押せる状態のときだけ調べる対象になっている

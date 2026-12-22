@@ -6,7 +6,7 @@
 |---|---|
 | [../README.md](../README.md) | 作品の紹介・遊び方・ビルドのしかた |
 | [../ARCHITECTURE.md](../ARCHITECTURE.md) | 設計の概要 |
-| [技術を選んだ理由.md](技術を選んだ理由.md) | DDGI・ACES・PCSS・レイ反射を選んだ理由と、ほかの方法との比較 |
+| [技術を選んだ理由.md](技術を選んだ理由.md) | レイトレーシング・DDGI・ACES・PCSS を選んだ理由と、ほかの方法との比較 |
 | [AI_USAGE.md](AI_USAGE.md) | AI の使い方 |
 
 詳しい記録（[詳細/](詳細/)）

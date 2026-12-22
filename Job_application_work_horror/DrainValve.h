@@ -30,6 +30,8 @@ private:
     std::unique_ptr<Material> m_Material;
     // インデックスのうち、動かない部品（台座・配管）の数。残りは回るハンドル
     unsigned int m_FixedIndexCount = 0;
+    // 反射のレイトレ（BVH）に渡す頂点。ハンドルを描くときと同じだけ手前へずらしてある（回した角度は入れていない）
+    std::vector<VERTEX_3D> m_RayTracingVertices;
 
     // 回した割合（0〜1）、ハンドルの角度（ラジアン）、今調べられるか
     float m_Progress = 0.0f;
@@ -47,6 +49,8 @@ public:
     void Draw(Camera* camera) override;
     bool UsesCameraCulling() const override { return true; }
     bool ContributesToReflection() const override { return true; }
+    // 水たまりと濡れた床のレイトレの反射に、台座・配管・ハンドルを映す
+    bool GetRayTracingInstance(RayTracingInstance& instance) const override;
     void Uninit() override;
 
     // 回し終える前で、回してよい段階のときだけ調べる対象になっている

@@ -277,7 +277,10 @@ static const float RoomReflectionMaxDistance = 600.0f;
 
 // 光線が当たる一番近い天井・床・壁・小物までの距離と、当たった面の法線と色（照らす前の色）を求めている
 // （どこにも当たらなければ RoomReflectionMaxDistance）
-float IntersectRoom(float3 origin, float3 direction, out float3 hitNormal, out float3 hitAlbedo)
+// includeBoxes が false のときは、天井と床の高さだけで止め、壁と小物の箱には当てない
+// （BVH の光線が外れた所で使う。壁や小物は BVH に本物の三角形で入っているので、箱に当てると、
+// 机の脚の間や棚の隙間を抜けた光線が、外側の箱に当たって四角く映ってしまう）
+float IntersectRoom(float3 origin, float3 direction, out float3 hitNormal, out float3 hitAlbedo, bool includeBoxes = true)
 {
     float nearest = RoomReflectionMaxDistance;
     hitNormal = float3(0.0f, -1.0f, 0.0f);
@@ -292,6 +295,10 @@ float IntersectRoom(float3 origin, float3 direction, out float3 hitNormal, out f
         nearest = min(nearest, (OcclusionFloorY - origin.y) / direction.y);
         hitNormal = float3(0.0f, 1.0f, 0.0f);
         hitAlbedo = RoomReflectionFloorAlbedo;
+    }
+    if (!includeBoxes)
+    {
+        return nearest;
     }
     // 壁は床から天井までの箱として、上から見た長方形と光線を交差させている（スラブ法）。0で割らないよう向きを丸めている
     const float2 safeDirection = float2(
@@ -521,12 +528,13 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
     float3 albedo = RoomReflectionCeilingAlbedo;
     float3 hitEmission = 0.0f;
     // BVH のレイトレ（rayTracingBvh.hlsli）が使えれば、光線を場面の本物の三角形（壁・天井の照明・扉・棚）に当てている。
-    // 当たらなかった光線（BVH に入っていない天井や遠く）と、BVH がないときは、これまでの部屋の形と小物の箱に当てている
+    // 当たらなかった光線（BVH に入っていない天井や遠く）は天井と床の高さだけで止め、BVH がないときは、これまでの部屋の形と小物の箱に当てている
     bool rayTracedSurface = false;
     bool rayTracedWeathering = false;
     hitDistance = RoomReflectionMaxDistance;
+    const bool rayTracingAvailable = IsRayTracingAvailable();
     [branch]
-    if (IsRayTracingAvailable())
+    if (rayTracingAvailable)
     {
         RtHit sceneHit;
         if (TraceRtScene(origin, direction, RoomReflectionMaxDistance, sceneHit))
@@ -542,7 +550,7 @@ float3 TraceRoomReflection(float3 origin, float3 direction, float roughness,
     }
     if (!rayTracedSurface && (OcclusionBoxCount > 0 || ReflectionParams.z > ROOM_REFLECTION_FLAG_THRESHOLD))
     {
-        hitDistance = IntersectRoom(origin, direction, hitNormal, albedo);
+        hitDistance = IntersectRoom(origin, direction, hitNormal, albedo, !rayTracingAvailable);
     }
     const bool hit = hitDistance < RoomReflectionMaxDistance;
     const float3 hitPosition = origin + direction * hitDistance;
