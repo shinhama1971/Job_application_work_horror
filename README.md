@@ -3,12 +3,7 @@
 停電した雨の夜の研究所を、懐中電灯ひとつで進む一人称の探索ホラーです。
 **C++20・DirectX 11・HLSL で、ゲームエンジンを使わずに作りました**（就職作品・個人制作）。
 
-![雨の森](docs/images/forest_rain_lamp_20261109.png)
-
-| | |
-|---|---|
-| ![廊下を押し寄せる濁流](docs/images/game_09_corridor_flood_20261126.png)<br>廊下の奥から押し寄せる赤い濁流 | ![鏡に映る人影](docs/images/game_14_mirror_20261126.png)<br>鏡にだけ、すぐ後ろの人影が映る |
-| ![水面にだけ映る人影](docs/images/game_07_puddle_reflection_20261101.png)<br>水たまりにだけ映る人影 | ![目で追う肖像画](docs/images/game_13_portrait_20261126.png)<br>見つめると目が開く肖像画 |
+**紹介動画**：[YouTube（2分17秒）](https://youtu.be/f-9HIb-2AVo) ／ **画面と仕掛けの紹介**：[作品紹介サイト](https://sites.google.com/view/hamamurasyusyoku)
 
 | | |
 |---|---|
