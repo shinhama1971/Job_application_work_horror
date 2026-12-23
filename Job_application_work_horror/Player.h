@@ -152,7 +152,7 @@ public:
     static constexpr float ExitClimbLandingDepth = 30.0f;
     static constexpr float ExitClimbSpeed = 26.0f;
     static constexpr float ExitClimbTargetPitch = 0.16f;
-    // 面の始まり（2面・3面）：下の段から3段上がって出てくる。少し見上げた視点から始め、普段の高さへ戻す
+    // 面の始まり（2面）：下の段から3段上がって出てくる。少し見上げた視点から始め、普段の高さへ戻す
     // 入口の演出用の段の寸法。出口では、各面の実際の階段寸法を受け取る。
     static constexpr float ArrivalStepRun = 7.0f;
     static constexpr float ArrivalStepRise = 4.0f;

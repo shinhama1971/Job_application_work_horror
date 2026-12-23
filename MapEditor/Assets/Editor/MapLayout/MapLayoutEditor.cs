@@ -10,7 +10,7 @@
 //   place（扉・照明など、ゲームのコードが作る物）は、行が無いとゲームが止まるので消さずに残し、知らせを出す。
 //   ただし、名前が ExtraLight_（天井照明）・ExtraBattery_（電池）で始まる place は、何個でも置ける物なので、
 //   prop と同じようにコピーして足したり、消したりできる（ゲームの LayoutExtras が、その頭の名前の行をすべて作る）。
-// ・メニューから、1面・2面・森・3面の配置ファイルを読み込める。
+// ・メニューから、1面・2面・森の配置ファイルを読み込める。
 //   読み込んだ後にゲームの配置エディターや手で足された行は、シーンにまだ無いだけなので消さない（MapLayoutRoot.KnownLines で見分ける）。
 // ============================================================================
 
@@ -66,9 +66,6 @@ namespace MapLayout.Editor
         [MenuItem("Map Layout/森を読み込む")]
         static void ImportForest() => Import(Path.Combine(LayoutDirectory, "forest_props.txt"));
 
-        // 3面（試作）。ゲームを --stage3 で起動すると始まる
-        [MenuItem("Map Layout/3面を読み込む")]
-        static void ImportStage3() => Import(Path.Combine(LayoutDirectory, "stage3_props.txt"));
 
         // 名前の頭で種類が決まる、何個でも置ける place（ゲームの LayoutExtras.h と同じ）。
         // 進行のコードが名前で探さないので、コピーして足したり、消したりできる

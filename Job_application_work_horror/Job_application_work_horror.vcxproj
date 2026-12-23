@@ -321,7 +321,6 @@
     <ClCompile Include="Stage2Scene.cpp" />
     <ClCompile Include="Stage2SceneProgress.cpp" />
     <ClCompile Include="Stage2SceneAtmosphere.cpp" />
-    <ClCompile Include="Stage3Scene.cpp" />
     <ClCompile Include="ForestScene.cpp" />
     <ClCompile Include="ForestLightningFigure.cpp" />
     <ClCompile Include="ForestGrass.cpp" />
@@ -500,7 +499,6 @@
     <ClInclude Include="StageSurveillanceCameras.h" />
     <ClInclude Include="SurveillancePatrol.h" />
     <ClInclude Include="Stage2Scene.h" />
-    <ClInclude Include="Stage3Scene.h" />
     <ClInclude Include="ForestScene.h" />
     <ClInclude Include="ForestLightningFigure.h" />
     <ClInclude Include="ForestGrass.h" />

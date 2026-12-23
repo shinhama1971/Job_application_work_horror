@@ -132,7 +132,6 @@ namespace
         case SceneName::Title: return "Title";
         case SceneName::Stage: return "Stage1";
         case SceneName::Stage2: return "Stage2";
-        case SceneName::Stage3: return "Stage3";
         case SceneName::Result: return "Result";
         case SceneName::Forest: return "Forest";
         case SceneName::Intro: return "Intro";
@@ -144,7 +143,6 @@ namespace
     const std::vector<Keyframe>* GetTour(SceneName scene)
     {
         if (scene == SceneName::Forest) return &ForestTour;
-        if (scene == SceneName::Stage3) return g_FeatureTour ? &Stage3ObservationTour : &Stage3Tour;
         if (g_FeatureTour && scene == SceneName::Stage) return &FeatureStage1;
         if (g_FeatureTour && scene == SceneName::Stage2) return &FeatureStage2;
         if (scene == SceneName::Stage) return &Stage1Tour;
@@ -335,9 +333,7 @@ namespace Tools::CaptureMode
         constexpr float TourStepRippleSpeed = -1.2f;
         // 2面の最後の場面だけ電池を25%にして、弱った懐中電灯の光を写す（満タンからこの量を引く）
         constexpr float TourLowBatteryDrain = 75.0f;
-        // 機能の撮影：3面で懐中電灯を消している時間、1面で点けている時間、1面のドアを形が分かる全体を明るい表示で見せる時間
-        constexpr float FeatureStage3FlashlightOffStart = 17.3f;
-        constexpr float FeatureStage3FlashlightOffEnd = 29.0f;
+        // 機能の撮影：1面で懐中電灯を点けている時間、1面のドアを形が分かる全体を明るい表示で見せる時間
         constexpr float FeatureStage1FlashlightOnStart = 10.0f;
         constexpr float FeatureStage1FlashlightOnEnd = 13.0f;
         constexpr float FeatureStage1FullbrightEnd = 21.0f;
@@ -345,8 +341,6 @@ namespace Tools::CaptureMode
         constexpr float FeatureCorridorLightOffEnd = 30.1f;
         constexpr int FullbrightDebugView = ShaderDebugView::Fullbright;   // 照明・影・霧なしで全体を明るく
         constexpr int NormalDebugView = ShaderDebugView::Final;
-        // 機能の撮影では、3面の観測の場面を足す分だけ、後半の操作の時刻を遅らせる
-        constexpr float FeatureStage3RouteDelay = 4.0f;
 
         // 道順の決まった時刻に、デバッグ画面と同じ操作を一度だけ頼む（異変を出す・扉を開ける・周回を進めるなど）
         struct TourAction
@@ -356,13 +350,6 @@ namespace Tools::CaptureMode
             SceneDebugAction Action;
             bool* Requested;
             const char* LogText;
-        };
-
-        // 3面の撮影で、決まった時刻に調べる操作の対象（名前と時刻）
-        struct Stage3TourStep
-        {
-            const char* Name;
-            float Time;
         };
 
         // 道順の状態を、新しい場面の最初へ戻している
@@ -504,82 +491,6 @@ namespace Tools::CaptureMode
             }
         }
 
-        // 3面の撮影では、普段の操作対象を順に調べて進める（ちょうどその時刻を過ぎたフレームで一度だけ）
-        void OperateStage3Tour(Core::Game* game, Player& player)
-        {
-            const auto justPassed = [](float start)
-            {
-                return g_TourTime >= start && g_TourTime - FrameSeconds < start;
-            };
-            const auto operate = [&](const char* name, float start)
-            {
-                if (justPassed(start))
-                {
-                    if (FuseBox* control = game->GetObj<FuseBox>(name);
-                        control != nullptr && control->IsInteractionEnabled())
-                    {
-                        control->Interact(player);
-                    }
-                }
-            };
-            const auto openDoor = [&](const char* name, float start)
-            {
-                if (justPassed(start))
-                {
-                    if (Door* door = game->GetObj<Door>(name);
-                        door != nullptr && door->IsInteractionEnabled())
-                    {
-                        door->Interact(player);
-                    }
-                }
-            };
-
-            // 前半：中継器のあと、普段は記録・送信・監視・受信、機能の撮影では観測を見せる
-            static constexpr Stage3TourStep RegularFirstHalf[] =
-            {
-                { "Stage3Relay", 7.5f },
-                { "Stage3Log", 14.8f },
-                { "Stage3Transmit", 24.3f },
-                { "Stage3MonitorChannel", 26.8f },
-                { "Stage3Receive", 28.7f },
-                { "Stage3Transmit", 29.3f },
-            };
-            static constexpr Stage3TourStep FeatureFirstHalf[] =
-            {
-                { "Stage3Relay", 7.5f },
-                { "Stage3ObservationStart", 12.25f },
-                { "Stage3ObservationEnd", 28.3f },
-            };
-            // 後半：試験・遮断器・解放・北と南の柱（機能の撮影では FeatureStage3RouteDelay だけ遅らせる）
-            static constexpr Stage3TourStep SecondHalf[] =
-            {
-                { "Stage3Test", 39.3f },
-                { "Stage3Breaker", 42.6f },
-                { "Stage3Release", 50.2f },
-                { "Stage3PostNorth", 60.2f },
-                { "Stage3PostSouth", 68.1f },
-            };
-            constexpr float TapeChoiceTime = 81.5f;
-            constexpr float ObservationDoorTime = 31.6f;
-            constexpr float ExitDoorTime = 51.2f;
-            constexpr float RoadGateTime = 95.0f;
-
-            if (g_FeatureTour)
-            {
-                for (const Stage3TourStep& step : FeatureFirstHalf) operate(step.Name, step.Time);
-            }
-            else
-            {
-                for (const Stage3TourStep& step : RegularFirstHalf) operate(step.Name, step.Time);
-            }
-            const float routeDelay = g_FeatureTour ? FeatureStage3RouteDelay : 0.0f;
-            for (const Stage3TourStep& step : SecondHalf) operate(step.Name, step.Time + routeDelay);
-            operate(g_FeatureTour ? "Stage3EraseTape" : "Stage3KeepTape", TapeChoiceTime + routeDelay);
-            if (g_FeatureTour) openDoor("Stage3ObservationDoor", ObservationDoorTime);
-            openDoor("Stage3Exit", ExitDoorTime + routeDelay);
-            openDoor("Stage3RoadGate", RoadGateTime + routeDelay);
-        }
-
         // 道順の位置にプレイヤーを置き、ロッカー・電池・懐中電灯・視点を道順に合わせている
         void ApplyTourPose(Core::Game* game, SceneName scene, Player& player, Camera& camera, const Keyframe& pose)
         {
@@ -626,9 +537,6 @@ namespace Tools::CaptureMode
                 g_TourTime >= Stage1FlashlightOffStart && g_TourTime < Stage1FlashlightOffEnd) &&
                 !(scene == SceneName::Stage2 && !g_Benchmark &&
                 g_TourTime >= Stage2FlashlightOffStart && g_TourTime < Stage2FlashlightOffEnd));
-            if (g_FeatureTour && scene == SceneName::Stage3 &&
-                g_TourTime >= FeatureStage3FlashlightOffStart && g_TourTime < FeatureStage3FlashlightOffEnd)
-                player.SetFlashlightOn(false);
             if (g_FeatureTour && scene == SceneName::Stage)
                 player.SetFlashlightOn((g_TourTime >= FeatureStage1FlashlightOnStart && g_TourTime < FeatureStage1FlashlightOnEnd) ||
                     (g_TourTime >= FeatureStage1FullbrightEnd &&
@@ -704,10 +612,6 @@ namespace Tools::CaptureMode
         if (player == nullptr || camera == nullptr)
         {
             return;
-        }
-        if (scene == SceneName::Stage3)
-        {
-            OperateStage3Tour(game, *player);
         }
         ApplyTourPose(game, scene, *player, *camera, Sample(*tour, g_TourTime));
     }

@@ -40,9 +40,6 @@
     <Filter Include="ソース ファイル\Scene\Stage2">
       <UniqueIdentifier>{C7879620-66DD-4ED1-ADD3-33F15693BDA1}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ソース ファイル\Scene\Stage3">
-      <UniqueIdentifier>{83EE0961-2577-4DA6-A0DA-C33843D12BE6}</UniqueIdentifier>
-    </Filter>
     <Filter Include="ソース ファイル\ThirdParty">
       <UniqueIdentifier>{B23648C1-E1CD-4727-994F-3D9CCD8C59DB}</UniqueIdentifier>
     </Filter>
@@ -99,9 +96,6 @@
     </Filter>
     <Filter Include="ヘッダー ファイル\Scene\Stage2">
       <UniqueIdentifier>{9A1FF31E-17DB-4925-BE35-7BE4F2743C47}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="ヘッダー ファイル\Scene\Stage3">
-      <UniqueIdentifier>{2FB161B0-B260-472C-8A53-033B4B76275E}</UniqueIdentifier>
     </Filter>
     <Filter Include="ヘッダー ファイル\ThirdParty">
       <UniqueIdentifier>{41128882-D7A4-4156-8512-E5753D900569}</UniqueIdentifier>
@@ -482,9 +476,6 @@
     </ClCompile>
     <ClCompile Include="Stage2SceneLoop.cpp">
       <Filter>ソース ファイル\Scene\Stage2</Filter>
-    </ClCompile>
-    <ClCompile Include="Stage3Scene.cpp">
-      <Filter>ソース ファイル\Scene\Stage3</Filter>
     </ClCompile>
     <ClCompile Include="stb_image.cpp">
       <Filter>ソース ファイル\ThirdParty</Filter>
@@ -1051,9 +1042,6 @@
     </ClInclude>
     <ClInclude Include="UnseenPresenceAnomaly.h">
       <Filter>ヘッダー ファイル\Scene\Stage2</Filter>
-    </ClInclude>
-    <ClInclude Include="Stage3Scene.h">
-      <Filter>ヘッダー ファイル\Scene\Stage3</Filter>
     </ClInclude>
     <ClInclude Include="stb_image.h">
       <Filter>ヘッダー ファイル\ThirdParty</Filter>

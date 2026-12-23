@@ -489,7 +489,6 @@ namespace Core
     {
         return m_CurrentScene == SceneName::Stage ||
             m_CurrentScene == SceneName::Stage2 ||
-            m_CurrentScene == SceneName::Stage3 ||
             m_CurrentScene == SceneName::Forest ||
             m_CurrentScene == SceneName::Title ||
             m_CurrentScene == SceneName::Intro;

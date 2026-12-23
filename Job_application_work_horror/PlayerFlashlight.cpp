@@ -36,7 +36,7 @@ namespace
     constexpr float FlashlightNearSurfaceRangeCut = 48.0f;
     constexpr float FlashlightWeakDim = 0.30f;
     constexpr float FlashlightWeakRangeCut = 0.18f;
-    // 開発用の電池の回復量（Debug と 3面の確認中の B キー）
+    // 開発用の電池の回復量（Debug の B キー）
     constexpr float DebugBatteryRefill = 50.0f;
     // --- 懐中電灯のスイッチの音の高さ（点ける・消す）
     constexpr float FlashlightOnClickPitch = 1.08f;
@@ -307,20 +307,15 @@ void Player::UpdateFlashlightBounce(const LIGHT& light, bool renderFlashlight, c
     m_BounceIntensity += (targetIntensity - m_BounceIntensity) * response;
 }
 
-// 開発用の電池の回復（Debug版の B キー。3面は開発用プレビューなので、Releaseでも B キーとコントローラーの BACK で使える）
+// 開発用の電池の回復（Debug版の B キー）
 void Player::HandleDebugBatteryKey()
 {
-    const bool stage3Preview = Core::Game::GetInstance()->GetCurrentSceneName() == SceneName::Stage3;
 #ifdef _DEBUG
-    constexpr bool allowBatteryKey = true;
-#else
-    const bool allowBatteryKey = stage3Preview;
-#endif
-    if ((allowBatteryKey && Input::GetKeyTrigger(VK_B)) ||
-        (stage3Preview && Input::GetButtonTrigger(XINPUT_BACK)))
+    if (Input::GetKeyTrigger(VK_B))
     {
         AddBattery(DebugBatteryRefill);
     }
+#endif
 }
 
 // 一人称のときは懐中電灯を持った右手だけを、デバッグ用の三人称のときはメッシュを描いている。

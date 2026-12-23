@@ -25,7 +25,6 @@
 #include "TitleScene.h"
 #include "StageScene.h"
 #include "Stage2Scene.h"
-#include "Stage3Scene.h"
 #include "ForestScene.h"
 #include "IntroScene.h"
 #include "ResultScene.h"
@@ -150,9 +149,9 @@ namespace Core
             m_Instance->m_Settings.SetEffectLevel(Tools::CaptureMode::GetEffectLevelOverride());
         m_Instance->ApplyVisualSettings();
         // --forest を付けて起動したときは、タイトルの代わりに外の森から始めている
-        const SceneName initialScene = Stage3Scene::IsRequestedByCommandLine()
-            ? SceneName::Stage3
-            : (ForestScene::IsRequestedByCommandLine() ? SceneName::Forest : SceneName::Title);
+        const SceneName initialScene = ForestScene::IsRequestedByCommandLine()
+            ? SceneName::Forest
+            : SceneName::Title;
         m_Instance->ChangeScene(initialScene);
         return true;
     }
@@ -182,7 +181,6 @@ namespace Core
         const bool gameplayScene =
             scene == SceneName::Stage ||
             scene == SceneName::Stage2 ||
-            scene == SceneName::Stage3 ||
             scene == SceneName::Forest ||
             scene == SceneName::Intro;
         if (gameplayScene)
@@ -201,7 +199,6 @@ namespace Core
         const bool gameplayScene =
             m_Instance->m_CurrentScene == SceneName::Stage ||
             m_Instance->m_CurrentScene == SceneName::Stage2 ||
-            m_Instance->m_CurrentScene == SceneName::Stage3 ||
             m_Instance->m_CurrentScene == SceneName::Forest ||
             m_Instance->m_CurrentScene == SceneName::Intro;
         const bool pausePressed =
@@ -506,17 +503,6 @@ namespace Core
 
         case SceneName::Result:
             m_Scene = std::make_unique<ResultScene>();
-            break;
-
-        case SceneName::Stage3:
-            // タイトルから3面を選んだときは、2面から始めたときと同じく、ベスト記録に残さないプレイとして始めている。
-            // 2面の階段を上ってきたときは、それまでの時間と捕まった回数を引き継いでいる
-            if (previousScene == SceneName::Title)
-            {
-                m_State.BeginRun(false);
-                m_State.EnterStage2();
-            }
-            m_Scene = std::make_unique<Stage3Scene>();
             break;
 
         case SceneName::Forest:

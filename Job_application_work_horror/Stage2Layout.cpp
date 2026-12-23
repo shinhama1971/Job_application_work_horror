@@ -449,7 +449,7 @@ namespace
             }
         }
 
-        // 出口の扉と、その先の出口。最後のループで扉を抜けると、階段を上って3面へ移る（Stage2Scene が階段の演出を始める）。
+        // 出口の扉と、その先の出口。最後のループで扉を抜けると、階段を上ってリザルト画面へ移る（Stage2Scene が階段の演出を始める）。
         // 自動撮影では、道順の時間がずれないよう、階段の演出をせず、これまでどおり調べてリザルト画面へ移る
         void BuildExit()
         {
@@ -461,7 +461,7 @@ namespace
             const bool capture = Tools::CaptureMode::IsActive();
             ExitTrigger* exit = m_Builder.Create<ExitTrigger>("Stage2Exit");
             Place(*exit, "Stage2Exit");
-            exit->SetNextScene(capture ? SceneName::Result : SceneName::Stage3);
+            exit->SetNextScene(SceneName::Result);
             exit->SetStairClimb(!capture);
             exit->SetInteractionEnabled(false);
             m_Objects.exit = exit;

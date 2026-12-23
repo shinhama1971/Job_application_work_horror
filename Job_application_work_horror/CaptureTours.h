@@ -75,12 +75,10 @@ namespace Tools::CaptureTours
     // 最後の停電と追跡を始める時刻
     constexpr float FinalSequenceRequestTime = 100.5f;
 
-    // 道順（中身は CaptureTours.cpp）。1面・2面・機能の確認用（--capture-features）・3面・3面の観測区画の回り道・外の森
+    // 道順（中身は CaptureTours.cpp）。1面・2面・機能の確認用（--capture-features）・外の森
     extern const std::vector<Keyframe> Stage1Tour;
     extern const std::vector<Keyframe> Stage2Tour;
     extern const std::vector<Keyframe> FeatureStage1;
     extern const std::vector<Keyframe> FeatureStage2;
-    extern const std::vector<Keyframe> Stage3Tour;
-    extern const std::vector<Keyframe> Stage3ObservationTour;
     extern const std::vector<Keyframe> ForestTour;
 }
